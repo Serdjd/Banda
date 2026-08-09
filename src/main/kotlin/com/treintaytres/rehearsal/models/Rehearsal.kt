@@ -1,0 +1,56 @@
+package com.treintaytres.rehearsal.models
+
+import com.treintaytres.shared.types.EnumBdType
+import com.treintaytres.shared.types.PgPointUserType
+import com.treintaytres.user.models.User
+import jakarta.persistence.*
+import org.hibernate.annotations.ColumnDefault
+import org.hibernate.annotations.Type
+import org.postgresql.geometric.PGpoint
+import java.time.Instant
+import java.time.LocalTime
+
+@Entity
+@Table(name = "ensayo")
+class Rehearsal {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
+    @Column(name = "title", nullable = false, length = Integer.MAX_VALUE)
+    lateinit var title: String
+
+    @Column(name = "comment", nullable = false, length = Integer.MAX_VALUE)
+    var comment: String? = null
+
+    @Column(name = "date", nullable = false)
+    lateinit var date: Instant
+
+    @Type(PgPointUserType::class)
+    @Column(name = "location", nullable = false, columnDefinition = "point")
+    lateinit var location: PGpoint
+
+    @Enumerated(EnumType.STRING)
+    @Type(EnumBdType.StateUserType::class)
+    @Column(name = "state", nullable = false, columnDefinition = "state")
+    var state: State = State.SCHEDULED
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "created_by", nullable = false)
+    lateinit var createdBy: User
+
+    @ColumnDefault("'01:00:00'")
+    @Column(name = "initial_duration", nullable = false)
+    var initialDuration: LocalTime = LocalTime.of(1,0)
+
+    @Column(name = "final_duration")
+    var finalDuration: LocalTime? = null
+
+    @OneToMany(
+        mappedBy = "rehearsal",
+        cascade = [CascadeType.REMOVE],
+        orphanRemoval = true
+    )
+    var users: MutableSet<UserRehearsal> = mutableSetOf()
+}

@@ -1,0 +1,73 @@
+package com.treintaytres.auth.controllers
+
+import com.treintaytres.auth.dtos.requests.LoginUserRequest
+import com.treintaytres.auth.dtos.requests.RefreshTokenRequest
+import com.treintaytres.auth.dtos.requests.RegisterUserRequest
+import com.treintaytres.auth.dtos.responses.AuthResponse
+import com.treintaytres.user.models.User
+import com.treintaytres.auth.services.AuthenticationService
+import com.treintaytres.auth.services.JwtService
+import com.treintaytres.auth.services.TokenService
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RequestMapping("/auth")
+@RestController
+class AuthenticationController(
+    private val jwtService: JwtService,
+    private val authenticationService: AuthenticationService,
+    private val tokenService: TokenService
+) {
+
+    @PostMapping("/signup")
+    fun register(@RequestBody registerUserRequest: RegisterUserRequest): ResponseEntity<AuthResponse> {
+        val token= UUID.fromString(registerUserRequest.invitationToken)
+        val tokenId = tokenService.validateToken(token)
+        val (user, refreshToken) = authenticationService.signUp(registerUserRequest)
+        tokenService.consumeToken(tokenId, user.id!!)
+        val authResponse =  AuthResponse(
+            jwtService.generateToken(user),
+            jwtService.expirationTime(),
+            refreshToken
+        )
+
+        return ResponseEntity(authResponse, HttpStatus.OK)
+    }
+
+    @PostMapping("/login")
+    fun authenticate(@RequestBody loginUserRequest: LoginUserRequest): ResponseEntity<AuthResponse> {
+        val (authenticatedUser, token) = authenticationService.authenticate(loginUserRequest)
+
+        val jwtToken: String = jwtService.generateToken(authenticatedUser)
+        val authResponse = AuthResponse(
+            jwtToken,
+            jwtService.expirationTime(),
+            token
+        )
+
+        return ResponseEntity(authResponse, HttpStatus.OK)
+    }
+
+    @PostMapping("/refresh")
+    fun refreshToken(@RequestBody refreshTokenRequest: RefreshTokenRequest): ResponseEntity<AuthResponse> {
+        val mail = jwtService.extractAllClaims(refreshTokenRequest.token).subject
+        val (user, token) = authenticationService.refresh(
+            mail,
+            refreshTokenRequest.refreshToken
+        )
+        val jwtToken: String = jwtService.generateToken(user)
+        val response = AuthResponse(
+            jwtToken,
+            jwtService.expirationTime(),
+            token
+        )
+
+        return ResponseEntity(response, HttpStatus.OK)
+    }
+
+}

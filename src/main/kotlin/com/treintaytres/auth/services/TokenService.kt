@@ -1,0 +1,51 @@
+package com.treintaytres.auth.services
+
+import com.treintaytres.auth.dtos.responses.InvitationResponse
+import com.treintaytres.auth.exceptions.InvalidTokenException
+import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
+import com.treintaytres.auth.exceptions.TokenExpiredException
+import com.treintaytres.auth.models.Token
+import com.treintaytres.auth.repositories.TokenRepository
+import com.treintaytres.shared.utils.currentUser
+import org.springframework.data.domain.Limit
+import org.springframework.stereotype.Service
+import java.util.UUID
+
+@Service
+class TokenService(
+    private val tokenRepository: TokenRepository
+) {
+
+    fun generateToken(): InvitationResponse {
+        val user = currentUser()
+
+        val uuid = UUID.randomUUID()
+        val token = Token().apply {
+            this.createdBy = user
+            this.token = uuid
+        }
+        val tokenSaved = tokenRepository.save(token)
+        return InvitationResponse(
+            token = uuid,
+            createdBy = user.email!!,
+            createdAt = tokenSaved.createdAt,
+            expiresAt = tokenSaved.expiredAt
+        )
+    }
+
+    fun validateToken(token: UUID): Long {
+        val tokens = tokenRepository.findTokenByToken(token,Limit.of(1))
+        if (tokens.isEmpty()) throw InvalidTokenException()
+
+        val token = tokens.first()
+        if (token.isExpired()) throw TokenExpiredException()
+        if (token.isConsumed()) throw TokenAlreadyUsedException()
+
+        return token.id!!
+    }
+
+    fun consumeToken(
+        tokenId: Long,
+        userId: Long
+    ) = tokenRepository.consumeToken(tokenId,userId)
+}

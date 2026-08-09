@@ -1,0 +1,19 @@
+package com.treintaytres.inventory.repositories
+
+import com.treintaytres.inventory.dtos.PeopleListDto
+import com.treintaytres.user.models.Person
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+
+interface PersonRepository : JpaRepository<Person, Long> {
+
+    @Query("SELECT p.id as id, p.fullName as fullName, p.mainInstrument.name as instrument, p.jacket.name as suit, (size(p.instruments) + size(p.uniforms)) as itemsAssigned From person p")
+    fun getAll(): PeopleListDto
+
+    @Query("SELECT p.id as id, p.fullName as fullName, p.mainInstrument.name as instrument, p.jacket.name as suit, (size(p.instruments) + size(p.uniforms)) as itemsAssigned From person p where p.group.id = :groupId")
+    fun getAllByGroupId(groupId: Long): PeopleListDto
+
+    @Query("SELECT p.id as id, p.fullName as fullName, p.mainInstrument.name as instrument, p.jacket.name as suit, (size(p.instruments) + size(p.uniforms)) as itemsAssigned From person p where p.fullName like CONCAT('%', :fullName, '%')")
+    fun findPeopleByFullName(fullName: String): PeopleListDto
+
+}

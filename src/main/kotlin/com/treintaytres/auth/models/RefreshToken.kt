@@ -1,0 +1,43 @@
+package com.treintaytres.auth.models
+
+import com.treintaytres.user.models.User
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.FetchType
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.ManyToOne
+import jakarta.persistence.SequenceGenerator
+import jakarta.persistence.Table
+import org.hibernate.annotations.ColumnDefault
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+@Entity
+@Table(name = "refresh_token")
+class RefreshToken {
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "refresh_token_id_gen")
+    @SequenceGenerator(name = "refresh_token_id_gen", sequenceName = "refresh_token_id_seq", allocationSize = 1)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    var user: User? = null
+
+    @Column(name = "token", nullable = false)
+    lateinit var token: String
+
+    @Column(name = "user_agent", nullable = false, length = Integer.MAX_VALUE)
+    lateinit var userAgent: String
+
+    @Column(name = "ip_address", nullable = false, length = 45)
+    lateinit var ipAddress: String
+
+    @ColumnDefault("(now() + '30 day'::interval)")
+    @Column(name = "expired_at", nullable = false)
+    var expiredAt: Instant = Instant.now().plus(30, ChronoUnit.DAYS)
+}

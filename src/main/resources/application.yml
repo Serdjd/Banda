@@ -1,0 +1,40 @@
+spring:
+  security:
+    jwt:
+      secret-key: "a6e4baa6c8b6f8627dc5f6617d3fbc853f7850649a6914be82e83bbcc82323d439ea686387daa1cb37833c0d69f33e16fe3f5075f2aae1fb32250c5fab26ff05"
+      expiration-time: 3600000
+  datasource:
+    url: jdbc:postgresql://192.168.0.253:5432/db
+    username: root
+    password: admin
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          lob:
+            non_contextual_creation: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  mail:
+    from: noreply@sergdm.rocks
+    host: smtp-relay.brevo.com
+    port: 587
+    username: 7e602e001@smtp-brevo.com
+    password: dOpP841QTatHwq9V
+    properties:
+      smtp:
+        auth: true
+        starttls:
+          enabled: true
+
+  app:
+    mails:
+      invitation:
+        subject: "Invitación a Inventario VDC"
+        code: "emails/invitation"
+    web:
+      base: "http://localhost:3000"
+      registry: "/es/registry?token="

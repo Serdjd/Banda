@@ -1,0 +1,44 @@
+{
+  "properties": [
+    {
+      "name": "spring.security.jwt.expiration-time",
+      "type": "java.lang.Long",
+      "description": "Jwt Expiration Time."
+    },
+    {
+      "name": "spring.security.jwt.secret-key",
+      "type": "java.lang.String",
+      "description": "Jwt Secret key."
+    },
+    {
+      "name": "spring.mail.from",
+      "type": "java.lang.String",
+      "description": "From to emails."
+    },
+    {
+      "name": "spring.app.web.base",
+      "type": "java.lang.String",
+      "description": "Description for spring.app.web.base."
+    },
+    {
+      "name": "spring.app.web.registry",
+      "type": "java.lang.String",
+      "description": "Description for spring.app.web.registry."
+    },
+    {
+      "name": "spring.app.mails.invitation.subject",
+      "type": "java.lang.String",
+      "description": "Description for spring.app.emails.invitation.subject."
+    },
+    {
+      "name": "spring.app.mails.invitation.code",
+      "type": "java.lang.String",
+      "description": "Description for spring.app.emails.invitation.code."
+    },
+    {
+      "name": "spring.app.mails.invitation.redirectUrl",
+      "type": "java.lang.String",
+      "description": "Description for spring.app.emails.invitation.redirectUrl."
+    }
+  ]
+}
