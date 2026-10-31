@@ -38,3 +38,8 @@ out/
 
 ### Kotlin ###
 .kotlin
+/.atl/.skill-registry.cache.json
+/AGENTS.md
+/.atl/skill-registry.md
+/.codegraph/.gitignore
+/.codegraph/.gitignore
