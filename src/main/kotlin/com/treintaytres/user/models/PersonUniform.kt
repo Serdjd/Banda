@@ -1,14 +1,14 @@
 package com.treintaytres.user.models
 
-import com.treintaytres.inventory.models.Instrument
 import com.treintaytres.inventory.models.Uniform
 import jakarta.persistence.Column
-import jakarta.persistence.EmbeddedId
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
-import jakarta.persistence.MapsId
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.ColumnDefault
 import java.time.Instant
@@ -16,16 +16,16 @@ import java.time.Instant
 @Entity
 @Table(name = "person_uniform")
 open class PersonUniform {
-    @EmbeddedId
-    open var id: PersonUniformId? = null
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    open var id: Long? = null
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("personId")
     @JoinColumn(name = "person_id")
     lateinit var person: Person
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("itemId")
     @JoinColumn(name = "item_id")
     lateinit var uniform: Uniform
 

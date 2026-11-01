@@ -29,8 +29,11 @@ class Category {
 
     @Enumerated(EnumType.STRING)
     @Type(EnumBdType.ItemCategoryType::class)
-    @Column(name = "type", nullable = false, columnDefinition = "item_category_type")
+    @Column(name = "type", nullable = false, updatable = false, columnDefinition = "item_category_type")
     lateinit var type: ItemCategory
+
+    @Column(name = "active", nullable = false)
+    var active: Boolean = true
 
     @OneToMany(mappedBy = "category")
     var instruments: MutableSet<Instrument> = mutableSetOf()

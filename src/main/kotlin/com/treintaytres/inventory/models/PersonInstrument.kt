@@ -2,30 +2,30 @@ package com.treintaytres.inventory.models
 
 import com.treintaytres.user.models.Person
 import jakarta.persistence.Column
-import jakarta.persistence.EmbeddedId
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
-import jakarta.persistence.MapsId
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.hibernate.annotations.ColumnDefault
 import java.time.Instant
-import java.time.OffsetDateTime
 
 @Entity
 @Table(name = "person_instrument")
 open class PersonInstrument {
-    @EmbeddedId
-    lateinit var id: PersonInstrumentId
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id", nullable = false)
+    var id: Long? = null
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("personId")
     @JoinColumn(name = "person_id")
     lateinit var person: Person
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @MapsId("itemId")
     @JoinColumn(name = "item_id")
     lateinit var instrument: Instrument
 
