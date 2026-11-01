@@ -2,8 +2,14 @@ package com.treintaytres.auth.services
 
 import com.treintaytres.auth.dtos.requests.LoginUserRequest
 import com.treintaytres.auth.dtos.requests.RegisterUserRequest
+import com.treintaytres.auth.models.Token
+import com.treintaytres.inventory.repositories.PersonRepository
+import com.treintaytres.user.models.Group
+import com.treintaytres.user.models.Person
+import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
 import com.treintaytres.user.repositories.UserRepository
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -12,20 +18,35 @@ import org.springframework.stereotype.Service
 @Service
 class AuthenticationService(
     private val userRepository: UserRepository,
+    private val personRepository: PersonRepository,
     private val passwordEncoder: PasswordEncoder,
     private val authenticationManager: AuthenticationManager,
     private val refreshTokenService: RefreshTokenService,
+    private val tokenService: TokenService,
 ) {
 
-    fun signUp(dto: RegisterUserRequest): Pair<User, String> {
+    @Transactional
+    fun signUp(dto: RegisterUserRequest, invitation: Token): Pair<User, String> {
+        val group = invitation.group
+            ?: throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        val person = personRepository.save(
+            Person().apply {
+                fullName = listOf(dto.username, dto.surnames)
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .joinToString(" ")
+                this.group = group
+            }
+        )
         val user = User().apply {
-            name = dto.username
-            surnames = dto.surnames
             email = dto.email
             pass = passwordEncoder.encode(dto.password)
+            this.person = person
+            role = Role.MUSICIAN
         }
         val resultUser = userRepository.save(user)
         val token = refreshTokenService.createToken(resultUser,"", "")
+        tokenService.consumeToken(invitation.id!!, resultUser.id!!)
 
         return Pair(resultUser, token)
     }

@@ -43,9 +43,11 @@ class Person {
     @JoinColumn(name = "jacket")
     var jacket: Uniform? = null
 
-    @OneToMany
-    @JoinColumn(name = "person_id")
-    var items: MutableSet<PersonItem> = mutableSetOf()
+    @OneToMany(mappedBy = "person")
+    var instrumentAssignments: MutableSet<PersonInstrument> = mutableSetOf()
+
+    @OneToMany(mappedBy = "person")
+    var uniformAssignments: MutableSet<PersonUniform> = mutableSetOf()
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "group_id", nullable = false)
