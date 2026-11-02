@@ -36,5 +36,5 @@ interface UserRehearsalRepository: JpaRepository<UserRehearsal, UserRehearsalId>
                 "from User user left join user.person person left join UserRehearsal ur ON user.id = ur.user.id and ur.rehearsal.id = :rehearsalId " +
                 "where ur is null"
     )
-    fun findExcludedUsersByRehearsalId(rehearsalId: Long): List<RehearsalUserResponse>
+    fun findExcludedUsersByRehearsalId(rehearsalId: Long): List<RehearsalUserResponse.Summary>
 }
