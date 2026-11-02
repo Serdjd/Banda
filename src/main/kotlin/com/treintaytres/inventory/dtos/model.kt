@@ -1,8 +1,39 @@
 package com.treintaytres.inventory.dtos
 
+import com.fasterxml.jackson.annotation.JsonAnySetter
+import com.fasterxml.jackson.databind.JsonNode
+import com.treintaytres.inventory.models.ItemCategory
 import java.time.Instant
 
-data class CategoryDto(val code: String, val name: String)
+data class CategoryCreateRequest(val code: String, val name: String, val type: ItemCategory)
+
+data class CategoryUpdateRequest(val code: String, val name: String, val active: Boolean? = null) {
+    @JsonAnySetter
+    fun rejectUnsupportedProperty(name: String, value: JsonNode?) {
+        throw IllegalArgumentException("Unsupported category update property '$name'")
+    }
+}
+
+data class CatalogEntryRequest(val name: String, val active: Boolean? = null)
+
+data class CatalogEntryResponse(
+    val id: Long,
+    val name: String,
+    val active: Boolean,
+    val protected: Boolean = false
+)
+
+data class GroupRequest(val name: String, val active: Boolean? = null)
+
+data class GroupResponse(
+    val id: Long,
+    val name: String,
+    val active: Boolean,
+    val leaderPersonId: Long? = null,
+    val leaderName: String? = null
+)
+
+data class GroupLeaderRequest(val personId: Long)
 
 data class ItemDto(
     val id: Long,

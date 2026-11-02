@@ -1,11 +1,14 @@
 package com.treintaytres.inventory.dtos
 
+import com.treintaytres.inventory.models.ItemCategory
 import java.time.Instant
 
 data class CategoryResponse(
     val id: Long,
     val code: String,
-    val name: String
+    val name: String,
+    val type: ItemCategory,
+    val active: Boolean
 )
 
 data class CategoryRemovedResponse(

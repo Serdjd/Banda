@@ -108,6 +108,30 @@ class TokenServiceTest {
     }
 
     @Test
+    fun `inactive group rejects a new invitation before saving token`() {
+        val inviter = User().apply { email = "leader@example.test" }
+        val group = Group().apply {
+            id = 15L
+            name = "Inactive section"
+            active = false
+        }
+        val groupRepository = Mockito.mock(GroupRepository::class.java)
+        val tokenRepository = Mockito.mock(TokenRepository::class.java)
+        Mockito.`when`(groupRepository.findById(group.id)).thenReturn(Optional.of(group))
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken(inviter, null)
+
+        try {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+                TokenService(tokenRepository, groupRepository).generateToken(group.id)
+            }
+            Mockito.verify(tokenRepository, Mockito.never()).save(Mockito.any(Token::class.java))
+        } finally {
+            SecurityContextHolder.clearContext()
+        }
+    }
+
+    @Test
     fun `legacy invitation token without group is rejected`() {
         val tokenId = java.util.UUID.randomUUID()
         val legacyToken = Token().apply {
