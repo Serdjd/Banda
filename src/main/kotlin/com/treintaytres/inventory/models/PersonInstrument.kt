@@ -1,6 +1,7 @@
 package com.treintaytres.inventory.models
 
 import com.treintaytres.user.models.Person
+import com.treintaytres.user.models.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -36,7 +37,11 @@ open class PersonInstrument {
     @Column(name = "returned_at")
     var returnedAt: Instant? = null
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "assigned_by", nullable = false)
-    lateinit var assignedBy: Person
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_by")
+    var assignedBy: Person? = null
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_by_user_id")
+    var assignedByUser: User? = null
 }

@@ -1,5 +1,6 @@
 package com.treintaytres.user.controllers
 
+import com.treintaytres.user.dtos.UserProfileResponse
 import com.treintaytres.user.models.User
 import com.treintaytres.user.services.UserService
 import org.springframework.http.HttpStatus
@@ -16,12 +17,13 @@ class UserController(
 ) {
 
     @GetMapping("/me")
-    fun authenticatedUser(): ResponseEntity<User> {
+    fun authenticatedUser(): ResponseEntity<UserProfileResponse> {
         val authentication = SecurityContextHolder.getContext().authentication
-
-        val currentUser = authentication?.principal as User
-
-        return ResponseEntity(currentUser, HttpStatus.OK)
+        val currentUser = authentication?.principal as? User
+            ?: throw IllegalStateException("Authenticated principal is not a user")
+        val userId = currentUser.id ?: throw IllegalStateException("Authenticated user has no identifier")
+        val profile = userService.profile(userId)
+        return ResponseEntity(profile, HttpStatus.OK)
     }
 
     @GetMapping("/")
