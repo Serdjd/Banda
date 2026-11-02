@@ -24,18 +24,22 @@ class InvitationController(
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
     suspend fun invite(@RequestBody invitationRequest: InvitationRequest): ResponseEntity<InvitationResponse> {
-
-        val token = tokenService.generateToken(invitationRequest.groupId)
-        val user = currentUser()
-        mailService.sendInvitation(
-            InvitationData(
-                invitationRequest.inviteeMail,
-                user.name,
-                user.acronym(),
-                token.token.toString()
+        return try {
+            val inviteeMail = invitationRequest.inviteeMail.trim()
+            val token = tokenService.generateToken(invitationRequest.groupId, inviteeMail)
+            val user = currentUser()
+            mailService.sendInvitation(
+                InvitationData(
+                    inviteeMail,
+                    user.name,
+                    user.acronym(),
+                    token.token.toString()
+                )
             )
-        )
 
-        return ResponseEntity(token, HttpStatus.OK)
+            ResponseEntity(token, HttpStatus.OK)
+        } catch (_: IllegalArgumentException) {
+            ResponseEntity.badRequest().build()
+        }
     }
 }

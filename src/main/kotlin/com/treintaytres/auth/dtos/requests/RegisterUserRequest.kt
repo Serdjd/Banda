@@ -5,5 +5,7 @@ data class RegisterUserRequest(
     val password: String,
     val username: String,
     val surnames: String,
-    val invitationToken: String
+    val invitationToken: String,
+    val phone: String,
+    val playedInstrumentTypeIds: Set<Long> = emptySet()
 )

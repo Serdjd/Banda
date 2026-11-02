@@ -4,6 +4,9 @@ import com.treintaytres.auth.dtos.requests.LoginUserRequest
 import com.treintaytres.auth.dtos.requests.RefreshTokenRequest
 import com.treintaytres.auth.dtos.requests.RegisterUserRequest
 import com.treintaytres.auth.dtos.responses.AuthResponse
+import com.treintaytres.auth.exceptions.InvalidTokenException
+import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
+import com.treintaytres.auth.exceptions.TokenExpiredException
 import com.treintaytres.user.models.User
 import com.treintaytres.auth.services.AuthenticationService
 import com.treintaytres.auth.services.JwtService
@@ -26,16 +29,26 @@ class AuthenticationController(
 
     @PostMapping("/signup")
     fun register(@RequestBody registerUserRequest: RegisterUserRequest): ResponseEntity<AuthResponse> {
-        val token= UUID.fromString(registerUserRequest.invitationToken)
-        val invitation = tokenService.validateToken(token)
-        val (user, refreshToken) = authenticationService.signUp(registerUserRequest, invitation)
-        val authResponse =  AuthResponse(
-            jwtService.generateToken(user),
-            jwtService.expirationTime(),
-            refreshToken
-        )
+        return try {
+            val token = UUID.fromString(registerUserRequest.invitationToken)
+            val invitation = tokenService.validateToken(token)
+            val (user, refreshToken) = authenticationService.signUp(registerUserRequest, invitation)
+            val authResponse = AuthResponse(
+                jwtService.generateToken(user),
+                jwtService.expirationTime(),
+                refreshToken
+            )
 
-        return ResponseEntity(authResponse, HttpStatus.OK)
+            ResponseEntity(authResponse, HttpStatus.OK)
+        } catch (_: IllegalArgumentException) {
+            ResponseEntity.badRequest().build()
+        } catch (_: InvalidTokenException) {
+            ResponseEntity.badRequest().build()
+        } catch (_: TokenExpiredException) {
+            ResponseEntity.badRequest().build()
+        } catch (_: TokenAlreadyUsedException) {
+            ResponseEntity.badRequest().build()
+        }
     }
 
     @PostMapping("/login")

@@ -20,6 +20,9 @@ class Token {
     @Column(name = "token", nullable = false, unique = true)
     lateinit var token: UUID
 
+    @Column(name = "invitee_email")
+    var inviteeEmail: String? = null
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_user", nullable = true)
     var user: User? = null
