@@ -20,10 +20,10 @@
 #   PROVIDER="lmstudio:qwen2.5-coder-7b-instruct"
 #   PROVIDER="github:gpt-4o"
 #   PROVIDER="github:deepseek-r1"
-PROVIDER="opencode:gpt-6-luna"
-PROVIDER="opencode:grok-4.7"
-PROVIDER="opencode:claude-haiku-5.5"
-PROVIDER="opencode:gpt-6.1-terra"
+PROVIDER="opencode:github-copilot/gpt-6-luna"
+PROVIDER="opencode:github-copilot/grok-4.7"
+PROVIDER="opencode:github-copilot/claude-haiku-5.5"
+PROVIDER="opencode:github-copilot/gpt-6.1-terra"
 
 # File patterns to include in review (comma-separated)
 # Default: * (all files)
