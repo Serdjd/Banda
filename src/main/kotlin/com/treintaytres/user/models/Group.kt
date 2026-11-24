@@ -19,6 +19,9 @@ class Group {
     @Column(name = "name", nullable = false, length = 30)
     lateinit var name: String
 
+    @Column(name = "active", nullable = false)
+    var active: Boolean = true
+
     @OneToMany(mappedBy = "group")
     var people: MutableSet<Person> = mutableSetOf()
 }

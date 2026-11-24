@@ -25,7 +25,7 @@ data class InstrumentCreationDto(
 data class UniformCreationDto(
     val categoryId: Long,
     val name: String,
-    val size: Int,
+    val size: String,
 )
 
 data class PersonDto(
