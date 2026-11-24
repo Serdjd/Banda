@@ -18,6 +18,7 @@ import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
@@ -59,7 +60,7 @@ class InvitationControllerAuthorizationTest {
             }
         }
 
-        Mockito.verify(tokenService, Mockito.never()).generateToken(7L)
+            Mockito.verify(tokenService, Mockito.never()).generateToken(7L, "invitee@example.test")
     }
 
     @Test
@@ -70,7 +71,7 @@ class InvitationControllerAuthorizationTest {
             createdAt = Instant.now(),
             expiresAt = Instant.now().plusSeconds(86_400)
         )
-        Mockito.`when`(tokenService.generateToken(7L)).thenReturn(response)
+        Mockito.`when`(tokenService.generateToken(7L, "invitee@example.test")).thenReturn(response)
 
         listOf("ROLE_ADMIN", "ROLE_GROUP_LEADER").forEach { authority ->
             authenticateAs(authority)
@@ -81,9 +82,24 @@ class InvitationControllerAuthorizationTest {
 
             assertEquals(response, result.body)
             assertTrue(mailService.sentInvitation != null)
+            assertEquals("invitee@example.test", mailService.sentInvitation?.inviteeMail)
         }
 
-        Mockito.verify(tokenService, Mockito.times(2)).generateToken(7L)
+        Mockito.verify(tokenService, Mockito.times(2)).generateToken(7L, "invitee@example.test")
+    }
+
+    @Test
+    fun `blank invitee email returns bad request without sending mail`() {
+        Mockito.`when`(tokenService.generateToken(7L, ""))
+            .thenThrow(IllegalArgumentException("Invitee email must not be blank"))
+        authenticateAs("ROLE_ADMIN")
+
+        val response = runBlocking {
+            invitationController.invite(InvitationRequest("   ", 7L))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.statusCode)
+        assertEquals(null, mailService.sentInvitation)
     }
 
     private fun authenticateAs(authority: String) {

@@ -74,13 +74,15 @@ class TokenServiceTest {
         SecurityContextHolder.getContext().authentication =
             UsernamePasswordAuthenticationToken(inviter, null)
         try {
-            val response = TokenService(tokenRepository, groupRepository).generateToken(group.id)
+            val response = TokenService(tokenRepository, groupRepository)
+                .generateToken(group.id, "  invitee@example.test  ")
             val tokenCaptor = ArgumentCaptor.forClass(Token::class.java)
             Mockito.verify(tokenRepository).save(tokenCaptor.capture())
 
             assertEquals(response.token, tokenCaptor.value.token)
             assertSame(group, tokenCaptor.value.group)
             assertSame(inviter, tokenCaptor.value.createdBy)
+            assertEquals("invitee@example.test", tokenCaptor.value.inviteeEmail)
         } finally {
             SecurityContextHolder.clearContext()
         }
@@ -97,7 +99,7 @@ class TokenServiceTest {
 
         try {
             val error = org.junit.jupiter.api.Assertions.assertThrows(EntityNotFoundException::class.java) {
-                TokenService(tokenRepository, groupRepository).generateToken(404L)
+                TokenService(tokenRepository, groupRepository).generateToken(404L, "invitee@example.test")
             }
 
             assertEquals("Group with id 404 not found", error.message)
@@ -123,7 +125,7 @@ class TokenServiceTest {
 
         try {
             org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
-                TokenService(tokenRepository, groupRepository).generateToken(group.id)
+                TokenService(tokenRepository, groupRepository).generateToken(group.id, "invitee@example.test")
             }
             Mockito.verify(tokenRepository, Mockito.never()).save(Mockito.any(Token::class.java))
         } finally {
@@ -148,6 +150,41 @@ class TokenServiceTest {
             com.treintaytres.auth.exceptions.InvalidTokenException::class.java
         ) {
             tokenService.validateToken(tokenId)
+        }
+    }
+
+    @Test
+    fun `legacy invitation with a group but no recipient email is rejected`() {
+        val tokenId = java.util.UUID.randomUUID()
+        val legacyToken = Token().apply {
+            token = tokenId
+            expiredAt = Instant.now().plusSeconds(60)
+            group = Group().apply { id = 12L; name = "Clarinet section" }
+        }
+        val repository = Mockito.mock(TokenRepository::class.java)
+        Mockito.`when`(
+            repository.findTokenByToken(tokenId, org.springframework.data.domain.Limit.of(1))
+        ).thenReturn(mutableListOf(legacyToken))
+
+        org.junit.jupiter.api.Assertions.assertThrows(com.treintaytres.auth.exceptions.InvalidTokenException::class.java) {
+            TokenService(repository, Mockito.mock(GroupRepository::class.java)).validateToken(tokenId)
+        }
+    }
+
+    @Test
+    fun `blank invitee email is rejected before storing invitation`() {
+        val inviter = User().apply { email = "leader@example.test" }
+        val repository = Mockito.mock(TokenRepository::class.java)
+        SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken(inviter, null)
+
+        try {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException::class.java) {
+                TokenService(repository, Mockito.mock(GroupRepository::class.java))
+                    .generateToken(12L, "  ")
+            }
+            Mockito.verify(repository, Mockito.never()).save(Mockito.any(Token::class.java))
+        } finally {
+            SecurityContextHolder.clearContext()
         }
     }
 }

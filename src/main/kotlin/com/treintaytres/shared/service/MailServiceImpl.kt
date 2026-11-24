@@ -52,6 +52,17 @@ class MailServiceImpl(
         javaMailSender.send(message)
     }
 
+    private suspend fun sendHtml(email: String, subject: String, html: String) {
+        val message = javaMailSender.createMimeMessage()
+        val helper = MimeMessageHelper(message, "UTF-8")
+        helper.setTo(email)
+        helper.setFrom(this@MailServiceImpl.from)
+        helper.setSubject(subject)
+        helper.setText(html, true)
+        message.setHeader("Content-Type", "text/html; charset=UTF-8")
+        javaMailSender.send(message)
+    }
+
     override suspend fun sendInvitation(
         invitationData: InvitationData,
     ) {
@@ -60,14 +71,14 @@ class MailServiceImpl(
                 setVariable("inviterName", inviterName)
                 setVariable("inviterAcronym", inviterAcronym)
                 setVariable(
-                    "registrationURL",
+                    "registrationUrl",
                     "${appConfigs.web.base}${appConfigs.web.registry}$token"
                 )
             }
         }
         val body = templateEngine.process(appConfigs.mails.invitation.code, context)
 
-        send(invitationData.inviteeMail, appConfigs.mails.invitation.subject, body)
+        sendHtml(invitationData.inviteeMail, appConfigs.mails.invitation.subject, body)
     }
 
 }

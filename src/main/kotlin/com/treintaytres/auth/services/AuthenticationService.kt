@@ -2,6 +2,7 @@ package com.treintaytres.auth.services
 
 import com.treintaytres.auth.dtos.requests.LoginUserRequest
 import com.treintaytres.auth.dtos.requests.RegisterUserRequest
+import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
 import com.treintaytres.auth.models.Token
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.user.models.Group
@@ -9,6 +10,8 @@ import com.treintaytres.user.models.Person
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
 import com.treintaytres.user.repositories.UserRepository
+import com.treintaytres.user.models.PlayedInstrumentType
+import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -23,12 +26,27 @@ class AuthenticationService(
     private val authenticationManager: AuthenticationManager,
     private val refreshTokenService: RefreshTokenService,
     private val tokenService: TokenService,
+    private val playedInstrumentTypeRepository: PlayedInstrumentTypeRepository,
 ) {
 
-    @Transactional
+    @Transactional(rollbackFor = [TokenAlreadyUsedException::class])
     fun signUp(dto: RegisterUserRequest, invitation: Token): Pair<User, String> {
+        val invitedEmail = invitation.inviteeEmail?.trim()?.takeIf(String::isNotEmpty)
+            ?: throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        if (!invitedEmail.equals(dto.email.trim(), ignoreCase = true)) {
+            throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        }
         val group = invitation.group
             ?: throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        if (!group.active) throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        val phone = dto.phone.trim()
+        require(phone.isNotEmpty()) { "Phone is required for registration" }
+        require(phone.length <= 12) { "Phone must not exceed 12 characters" }
+        val playedInstrumentTypes = playedInstrumentTypeRepository.findAllById(dto.playedInstrumentTypeIds).toList()
+        require(
+            playedInstrumentTypes.size == dto.playedInstrumentTypeIds.size &&
+                playedInstrumentTypes.all(PlayedInstrumentType::active)
+        ) { "All selected played instrument types must exist and be active" }
         val person = personRepository.save(
             Person().apply {
                 fullName = listOf(dto.username, dto.surnames)
@@ -36,10 +54,12 @@ class AuthenticationService(
                     .filter(String::isNotEmpty)
                     .joinToString(" ")
                 this.group = group
+                this.phone = phone
+                this.playedInstrumentTypes = playedInstrumentTypes.toMutableSet()
             }
         )
         val user = User().apply {
-            email = dto.email
+            email = dto.email.trim()
             pass = passwordEncoder.encode(dto.password)
             this.person = person
             role = Role.MUSICIAN
