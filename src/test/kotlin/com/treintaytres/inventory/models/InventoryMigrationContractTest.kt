@@ -34,6 +34,28 @@ class InventoryMigrationContractTest {
     }
 
     @Test
+    fun `person projection migration is reversible transactional and idempotent`() {
+        val sql = Files.readString(Path.of("database/migrations/009_person_active_item_projection.sql"))
+
+        assertTrue(sql.contains("BEGIN;"))
+        assertTrue(sql.contains("COMMIT;"))
+        assertTrue(sql.contains("DROP CONSTRAINT IF EXISTS person_main_instrument_fk"))
+        assertTrue(sql.contains("DROP CONSTRAINT IF EXISTS person_jacket_fk"))
+        assertTrue(sql.contains("DROP COLUMN IF EXISTS main_instrument"))
+        assertTrue(sql.contains("DROP COLUMN IF EXISTS jacket"))
+        assertTrue(sql.contains("ALTER TABLE person ADD COLUMN main_instrument BIGINT REFERENCES item_instrument(id)"))
+        assertTrue(sql.contains("ALTER TABLE person ADD COLUMN jacket BIGINT REFERENCES item_uniform(id)"))
+        listOf(
+            "Ana Sofía Ramírez = Clarinete",
+            "Diego Salazar = Redoblante",
+            "María José Herrera = Saxo tenor",
+            "Carlos Mendoza = Trompeta",
+            "Luis Fernando Ortega = Trombón de varas",
+            "Ana Sofía Ramírez = Camisa blanca (size M)"
+        ).forEach { retiredValue -> assertTrue(sql.contains(retiredValue)) }
+    }
+
+    @Test
     fun `manual migration preserves required T1 persistence rules`() {
         val sql = Files.readString(
             Path.of("database/migrations/002_inventory_catalogs_and_history.sql")
