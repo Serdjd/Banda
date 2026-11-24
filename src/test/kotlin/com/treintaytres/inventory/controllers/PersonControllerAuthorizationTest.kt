@@ -41,14 +41,14 @@ class PersonControllerAuthorizationTest {
         authenticateAs(Role.MUSICIAN)
 
         assertThrows(AccessDeniedException::class.java) {
-            controller.createPerson(PersonUpsertRequest("New Musician", 3L))
+            controller.createPerson(PersonUpsertRequest("New Musician", 3L, "1234567890"))
         }
-        Mockito.verify(service, Mockito.never()).createPerson(PersonUpsertRequest("New Musician", 3L))
+        Mockito.verify(service, Mockito.never()).createPerson(PersonUpsertRequest("New Musician", 3L, "1234567890"))
     }
 
     @Test
     fun `admins and group leaders may create people`() {
-        val request = PersonUpsertRequest("New Musician", 3L)
+        val request = PersonUpsertRequest("New Musician", 3L, "1234567890")
         Mockito.`when`(service.createPerson(request))
             .thenThrow(IllegalArgumentException("Test sentinel"))
         listOf(Role.ADMIN, Role.GROUP_LEADER).forEach { role ->

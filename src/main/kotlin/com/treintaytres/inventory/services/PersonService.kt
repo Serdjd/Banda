@@ -43,7 +43,7 @@ class PersonService (
         val playedTypes = activePlayedTypes(request.playedInstrumentTypeIds)
         val person = personRepository.save(Person().apply {
             fullName = requiredName(request.fullName)
-            phone = request.phone?.trim()?.takeIf(String::isNotEmpty)
+            phone = requiredPhone(request.phone)
             federated = request.federated
             this.group = group
             this.tags = tags.toMutableSet()
@@ -72,7 +72,7 @@ class PersonService (
             person.playedInstrumentTypes.map { it.id }.toSet()
         )
         person.fullName = requiredName(request.fullName)
-        person.phone = request.phone?.trim()?.takeIf(String::isNotEmpty)
+        person.phone = requiredPhone(request.phone)
         person.federated = request.federated
         person.group = group
         person.tags = tags.toMutableSet()
@@ -151,6 +151,13 @@ class PersonService (
     private fun requiredName(fullName: String): String {
         require(fullName.isNotBlank()) { "Person name must not be blank" }
         return fullName.trim()
+    }
+
+    private fun requiredPhone(phone: String): String {
+        val normalized = phone.trim()
+        require(normalized.isNotEmpty()) { "Person phone must not be blank" }
+        require(normalized.length <= 12) { "Person phone must not exceed 12 characters" }
+        return normalized
     }
 
     private fun toResponse(person: Person) = PersonResponseDto(

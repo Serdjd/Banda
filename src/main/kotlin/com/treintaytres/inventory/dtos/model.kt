@@ -38,7 +38,7 @@ data class GroupLeaderRequest(val personId: Long)
 data class PersonUpsertRequest(
     val fullName: String,
     val groupId: Long,
-    val phone: String? = null,
+    val phone: String,
     val federated: Boolean = false,
     val tagIds: Set<Long> = emptySet(),
     val playedInstrumentTypeIds: Set<Long> = emptySet()

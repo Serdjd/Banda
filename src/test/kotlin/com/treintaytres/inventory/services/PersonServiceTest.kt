@@ -37,7 +37,7 @@ class PersonServiceTest {
             PersonUpsertRequest(
                 fullName = "Example Musician",
                 groupId = 3L,
-                phone = null,
+                phone = "123456789012",
                 federated = false,
                 tagIds = setOf(4L),
                 playedInstrumentTypeIds = setOf(7L)
@@ -47,6 +47,7 @@ class PersonServiceTest {
         Mockito.verify(people).save(captor.capture())
 
         assertEquals(3L, response.groupId)
+        assertEquals("123456789012", captor.value.phone)
         assertEquals(setOf(4L), captor.value.tags.map { it.id }.toSet())
         assertEquals(setOf(7L), captor.value.playedInstrumentTypes.map { it.id }.toSet())
     }
@@ -64,7 +65,7 @@ class PersonServiceTest {
                 groups,
                 Mockito.mock(TagRepository::class.java),
                 Mockito.mock(PlayedInstrumentTypeRepository::class.java)
-            ).createPerson(PersonUpsertRequest("New Musician", 3L))
+            ).createPerson(PersonUpsertRequest("New Musician", 3L, "1234567890"))
         }
         Mockito.verify(people, Mockito.never()).save(Mockito.any(com.treintaytres.user.models.Person::class.java))
     }
@@ -96,7 +97,13 @@ class PersonServiceTest {
             playedTypes
         ).updatePerson(
             8L,
-            PersonUpsertRequest("Renamed Musician", 3L, tagIds = setOf(4L), playedInstrumentTypeIds = setOf(7L))
+            PersonUpsertRequest(
+                "Renamed Musician",
+                3L,
+                "1234567890",
+                tagIds = setOf(4L),
+                playedInstrumentTypeIds = setOf(7L)
+            )
         )
 
         assertEquals("Renamed Musician", result.fullName)
@@ -128,8 +135,66 @@ class PersonServiceTest {
         )
 
         assertThrows(IllegalArgumentException::class.java) {
-            service.updatePerson(8L, PersonUpsertRequest("Example Leader", 4L))
+            service.updatePerson(8L, PersonUpsertRequest("Example Leader", 4L, "1234567890"))
         }
         Mockito.verify(people, Mockito.never()).save(person)
+    }
+
+    @Test
+    fun `person creation rejects blank or overlong phones`() {
+        listOf(
+            "" to "Person phone must not be blank",
+            "   " to "Person phone must not be blank",
+            "1234567890123" to "Person phone must not exceed 12 characters"
+        ).forEach { (phone, message) ->
+            val group = Group().apply { id = 3L; name = "Winds" }
+            val people = Mockito.mock(PersonRepository::class.java)
+            val groups = Mockito.mock(GroupRepository::class.java)
+            Mockito.`when`(groups.findById(3L)).thenReturn(Optional.of(group))
+
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                PersonService(
+                    people,
+                    groups,
+                    Mockito.mock(TagRepository::class.java),
+                    Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+                ).createPerson(PersonUpsertRequest("New Musician", 3L, phone))
+            }
+
+            assertEquals(message, error.message)
+            Mockito.verify(people, Mockito.never()).save(Mockito.any(com.treintaytres.user.models.Person::class.java))
+        }
+    }
+
+    @Test
+    fun `person updates reject blank or overlong phones without changing the stored phone`() {
+        listOf(
+            "" to "Person phone must not be blank",
+            "   " to "Person phone must not be blank",
+            "1234567890123" to "Person phone must not exceed 12 characters"
+        ).forEach { (phone, message) ->
+            val group = Group().apply { id = 3L; name = "Winds" }
+            val person = com.treintaytres.user.models.Person().apply {
+                id = 8L
+                fullName = "Example Musician"
+                this.phone = "1234567890"
+                this.group = group
+            }
+            val people = Mockito.mock(PersonRepository::class.java)
+            Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
+
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                PersonService(
+                    people,
+                    Mockito.mock(GroupRepository::class.java),
+                    Mockito.mock(TagRepository::class.java),
+                    Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+                ).updatePerson(8L, PersonUpsertRequest("Example Musician", 3L, phone))
+            }
+
+            assertEquals(message, error.message)
+            assertEquals("1234567890", person.phone)
+            Mockito.verify(people, Mockito.never()).save(person)
+        }
     }
 }
