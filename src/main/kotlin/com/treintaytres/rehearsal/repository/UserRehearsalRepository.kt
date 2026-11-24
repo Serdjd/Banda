@@ -24,17 +24,17 @@ interface UserRehearsalRepository: JpaRepository<UserRehearsal, UserRehearsalId>
     @Query(
         "Select ur.user.id," +
                 " cast(ur.attendance as string), " +
-                " ur.user.name," +
+                " coalesce(person.fullName, ur.user.email), " +
                 " ur.registerAt " +
-                "from UserRehearsal ur where ur.rehearsal.id=:rehearsalId"
+                "from UserRehearsal ur left join ur.user.person person where ur.rehearsal.id=:rehearsalId"
     )
     fun findUsersByRehearsalId(rehearsalId: Long): List<RehearsalUserResponse.RehearsalUserResponseDto>
 
     @Query(
         "Select user.id," +
-                " user.name " +
-                "from User user left join UserRehearsal ur ON user.id = ur.user.id and ur.rehearsal.id = :rehearsalId " +
+                " coalesce(person.fullName, user.email) " +
+                "from User user left join user.person person left join UserRehearsal ur ON user.id = ur.user.id and ur.rehearsal.id = :rehearsalId " +
                 "where ur is null"
     )
-    fun findExcludedUsersByRehearsalId(rehearsalId: Long): List<RehearsalUserResponse>
+    fun findExcludedUsersByRehearsalId(rehearsalId: Long): List<RehearsalUserResponse.Summary>
 }
