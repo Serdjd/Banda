@@ -25,6 +25,7 @@ class TokenService(
         val group = groupRepository.findById(groupId).orElseThrow {
             EntityNotFoundException("Group with id $groupId not found")
         }
+        require(group.active) { "Inactive groups cannot receive invitations" }
 
         val uuid = UUID.randomUUID()
         val token = Token().apply {

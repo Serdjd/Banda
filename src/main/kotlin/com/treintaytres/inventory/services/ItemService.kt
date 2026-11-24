@@ -60,6 +60,7 @@ class ItemService (
         val category = categoryRepository.findById(instrument.categoryId).orElseThrow {
             EntityNotFoundException("Category with id ${instrument.categoryId} not found")
         }
+        require(category.active) { "Inactive categories cannot be assigned to new inventory items" }
         if (category.type != ItemCategory.INSTRUMENT) {
             throw IllegalArgumentException("Instrument category ${category.id} must have type INSTRUMENT")
         }

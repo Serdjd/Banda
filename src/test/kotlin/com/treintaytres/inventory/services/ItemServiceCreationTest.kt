@@ -77,6 +77,28 @@ class ItemServiceCreationTest {
     }
 
     @Test
+    fun `instrument creation rejects an inactive category before allocating a serial`() {
+        val category = Category().apply {
+            id = 4L
+            code = "CL"
+            name = "Clarinets"
+            type = ItemCategory.INSTRUMENT
+            active = false
+        }
+        val categoryRepository = Mockito.mock(CategoryRepository::class.java)
+        Mockito.`when`(categoryRepository.findById(4L)).thenReturn(Optional.of(category))
+        val itemRepository = Mockito.mock(ItemRepository::class.java)
+        val statusRepository = Mockito.mock(ItemStatusRepository::class.java)
+        val service = ItemService(itemRepository, categoryRepository, statusRepository)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            service.addInstrument(InstrumentCreationDto(4L, "Clarinet", "Example"))
+        }
+        Mockito.verify(itemRepository, Mockito.never()).nextSerialCode()
+        Mockito.verify(itemRepository, Mockito.never()).save(Mockito.any(Instrument::class.java))
+    }
+
+    @Test
     fun `listing an unassigned item returns its visible code and empty assignment details`() {
         val category = Category().apply {
             code = "CL"
