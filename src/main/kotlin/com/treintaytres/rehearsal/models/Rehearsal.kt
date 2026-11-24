@@ -14,7 +14,8 @@ import java.time.LocalTime
 @Table(name = "ensayo")
 class Rehearsal {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "ensayo_id_gen")
+    @SequenceGenerator(name = "ensayo_id_gen", sequenceName = "ensayo_id_seq", allocationSize = 1)
     @Column(name = "id", nullable = false)
     var id: Long? = null
 
