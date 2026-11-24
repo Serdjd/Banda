@@ -27,9 +27,8 @@ class AuthenticationController(
     @PostMapping("/signup")
     fun register(@RequestBody registerUserRequest: RegisterUserRequest): ResponseEntity<AuthResponse> {
         val token= UUID.fromString(registerUserRequest.invitationToken)
-        val tokenId = tokenService.validateToken(token)
-        val (user, refreshToken) = authenticationService.signUp(registerUserRequest)
-        tokenService.consumeToken(tokenId, user.id!!)
+        val invitation = tokenService.validateToken(token)
+        val (user, refreshToken) = authenticationService.signUp(registerUserRequest, invitation)
         val authResponse =  AuthResponse(
             jwtService.generateToken(user),
             jwtService.expirationTime(),

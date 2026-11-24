@@ -1,6 +1,7 @@
 package com.treintaytres.auth.models
 
 import com.treintaytres.user.models.User
+import com.treintaytres.user.models.Group
 import jakarta.persistence.*
 import org.hibernate.annotations.ColumnDefault
 import java.time.Instant
@@ -20,7 +21,7 @@ class Token {
     lateinit var token: UUID
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_user", nullable = false)
+    @JoinColumn(name = "id_user", nullable = true)
     var user: User? = null
 
     @ColumnDefault("now()")
@@ -34,6 +35,10 @@ class Token {
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     lateinit var createdBy: User
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    var group: Group? = null
 
     @Column(name = "used_at")
     var usedAt: Instant? = null

@@ -7,22 +7,30 @@ import com.treintaytres.auth.exceptions.TokenExpiredException
 import com.treintaytres.auth.models.Token
 import com.treintaytres.auth.repositories.TokenRepository
 import com.treintaytres.shared.utils.currentUser
+import com.treintaytres.user.models.Group
+import com.treintaytres.user.repositories.GroupRepository
+import jakarta.persistence.EntityNotFoundException
 import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Service
 import java.util.UUID
 
 @Service
 class TokenService(
-    private val tokenRepository: TokenRepository
+    private val tokenRepository: TokenRepository,
+    private val groupRepository: GroupRepository
 ) {
 
-    fun generateToken(): InvitationResponse {
+    fun generateToken(groupId: Long): InvitationResponse {
         val user = currentUser()
+        val group = groupRepository.findById(groupId).orElseThrow {
+            EntityNotFoundException("Group with id $groupId not found")
+        }
 
         val uuid = UUID.randomUUID()
         val token = Token().apply {
             this.createdBy = user
             this.token = uuid
+            this.group = group
         }
         val tokenSaved = tokenRepository.save(token)
         return InvitationResponse(
@@ -33,19 +41,24 @@ class TokenService(
         )
     }
 
-    fun validateToken(token: UUID): Long {
+    fun validateToken(token: UUID): Token {
         val tokens = tokenRepository.findTokenByToken(token,Limit.of(1))
         if (tokens.isEmpty()) throw InvalidTokenException()
 
         val token = tokens.first()
         if (token.isExpired()) throw TokenExpiredException()
         if (token.isConsumed()) throw TokenAlreadyUsedException()
+        if (token.group == null) throw InvalidTokenException()
 
-        return token.id!!
+        return token
     }
 
     fun consumeToken(
         tokenId: Long,
         userId: Long
-    ) = tokenRepository.consumeToken(tokenId,userId)
+    ) {
+        if (tokenRepository.consumeToken(tokenId, userId) != 1) {
+            throw TokenAlreadyUsedException()
+        }
+    }
 }

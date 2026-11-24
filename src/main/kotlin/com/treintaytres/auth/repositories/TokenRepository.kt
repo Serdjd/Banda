@@ -11,7 +11,7 @@ import java.util.UUID
 interface TokenRepository : JpaRepository<Token, Long> {
     @Modifying
     @Transactional
-    @Query("UPDATE Token token SET token.user.id = :userId, token.usedAt = current_timestamp WHERE token.id = :tokenId")
-    fun consumeToken(tokenId: Long, userId: Long)
+    @Query("UPDATE Token token SET token.user.id = :userId, token.usedAt = current_timestamp WHERE token.id = :tokenId AND token.user IS NULL AND token.usedAt IS NULL")
+    fun consumeToken(tokenId: Long, userId: Long): Int
     fun findTokenByToken(token: UUID, limit: Limit): MutableList<Token>
 }

@@ -12,6 +12,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
+import jakarta.persistence.Transient
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.Type
@@ -79,9 +80,21 @@ class User: UserDetails {
 
     fun isAdmin() = role == Role.ADMIN
 
-    fun acronym() = ("${this.person.fullName.split(" ")
-        .map { it.first() }
-        .take(2)}$")
-        .uppercase()
+    fun personOrNull(): Person? = if (this::person.isInitialized) person else null
+
+    @get:Transient
+    val name: String
+        get() = personOrNull()?.fullName ?: email.orEmpty()
+
+    fun acronym(): String {
+        val fullName = personOrNull()?.fullName?.trim().orEmpty()
+        if (fullName.isBlank()) return email?.take(2)?.uppercase().orEmpty()
+
+        return fullName.split(Regex("\\s+"))
+            .mapNotNull { it.firstOrNull() }
+            .take(2)
+            .joinToString("")
+            .uppercase()
+    }
 
 }

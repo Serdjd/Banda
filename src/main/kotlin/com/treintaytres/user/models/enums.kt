@@ -1,5 +1,5 @@
 package com.treintaytres.user.models
 
 enum class Role {
-    ADMIN, MUSICIAN
+    ADMIN, GROUP_LEADER, MUSICIAN
 }
