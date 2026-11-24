@@ -27,8 +27,8 @@ class Person {
     @Column(name = "fullname", nullable = false, length = Integer.MAX_VALUE)
     var fullName: String = ""
 
-    @Column(name = "phone", length = 12)
-    var phone: String? = null
+    @Column(name = "phone", nullable = false, length = 12)
+    var phone: String = ""
 
     @ColumnDefault("false")
     @Column(name = "federated", nullable = false)
