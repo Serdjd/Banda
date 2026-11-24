@@ -36,7 +36,11 @@ open class PersonUniform {
     @Column(name = "returned_at")
     open var returnedAt: Instant? = null
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "assigned_by", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_by")
     open var assignedBy: Person? = null
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_by_user_id")
+    open var assignedByUser: User? = null
 }

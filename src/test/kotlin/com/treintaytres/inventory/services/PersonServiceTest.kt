@@ -1,0 +1,135 @@
+package com.treintaytres.inventory.services
+
+import com.treintaytres.inventory.dtos.PersonUpsertRequest
+import com.treintaytres.inventory.repositories.PersonRepository
+import com.treintaytres.shared.models.Tag
+import com.treintaytres.shared.repositories.TagRepository
+import com.treintaytres.user.models.Group
+import com.treintaytres.user.models.PlayedInstrumentType
+import com.treintaytres.user.models.Role
+import com.treintaytres.user.models.User
+import com.treintaytres.user.repositories.GroupRepository
+import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentCaptor
+import org.mockito.Mockito
+import java.util.Optional
+
+class PersonServiceTest {
+    @Test
+    fun `person creation persists an active group shared tags and played types`() {
+        val group = Group().apply { id = 3L; name = "Winds" }
+        val tag = Tag().apply { id = 4L; name = "Volunteer" }
+        val playedType = PlayedInstrumentType().apply { id = 7L; name = "Alto sax" }
+        val people = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(people.save(Mockito.any(com.treintaytres.user.models.Person::class.java)))
+            .thenAnswer { invocation -> invocation.getArgument<com.treintaytres.user.models.Person>(0).apply { id = 8L } }
+        val groups = Mockito.mock(GroupRepository::class.java)
+        Mockito.`when`(groups.findById(3L)).thenReturn(Optional.of(group))
+        val tags = Mockito.mock(TagRepository::class.java)
+        Mockito.`when`(tags.findAllById(setOf(4L))).thenReturn(listOf(tag))
+        val playedTypes = Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+        Mockito.`when`(playedTypes.findAllById(setOf(7L))).thenReturn(listOf(playedType))
+
+        val response = PersonService(people, groups, tags, playedTypes).createPerson(
+            PersonUpsertRequest(
+                fullName = "Example Musician",
+                groupId = 3L,
+                phone = null,
+                federated = false,
+                tagIds = setOf(4L),
+                playedInstrumentTypeIds = setOf(7L)
+            )
+        )
+        val captor = ArgumentCaptor.forClass(com.treintaytres.user.models.Person::class.java)
+        Mockito.verify(people).save(captor.capture())
+
+        assertEquals(3L, response.groupId)
+        assertEquals(setOf(4L), captor.value.tags.map { it.id }.toSet())
+        assertEquals(setOf(7L), captor.value.playedInstrumentTypes.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `inactive groups are rejected when creating a person`() {
+        val group = Group().apply { id = 3L; name = "Inactive"; active = false }
+        val groups = Mockito.mock(GroupRepository::class.java)
+        Mockito.`when`(groups.findById(3L)).thenReturn(Optional.of(group))
+        val people = Mockito.mock(PersonRepository::class.java)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            PersonService(
+                people,
+                groups,
+                Mockito.mock(TagRepository::class.java),
+                Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+            ).createPerson(PersonUpsertRequest("New Musician", 3L))
+        }
+        Mockito.verify(people, Mockito.never()).save(Mockito.any(com.treintaytres.user.models.Person::class.java))
+    }
+
+    @Test
+    fun `person edits may preserve existing inactive group tags and played types`() {
+        val group = Group().apply { id = 3L; name = "Inactive"; active = false }
+        val tag = Tag().apply { id = 4L; name = "Legacy"; active = false }
+        val playedType = PlayedInstrumentType().apply { id = 7L; name = "Legacy type"; active = false }
+        val person = com.treintaytres.user.models.Person().apply {
+            id = 8L
+            fullName = "Example Musician"
+            this.group = group
+            tags = mutableSetOf(tag)
+            playedInstrumentTypes = mutableSetOf(playedType)
+        }
+        val people = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
+        Mockito.`when`(people.save(person)).thenReturn(person)
+        val tags = Mockito.mock(TagRepository::class.java)
+        Mockito.`when`(tags.findAllById(setOf(4L))).thenReturn(listOf(tag))
+        val playedTypes = Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+        Mockito.`when`(playedTypes.findAllById(setOf(7L))).thenReturn(listOf(playedType))
+
+        val result = PersonService(
+            people,
+            Mockito.mock(GroupRepository::class.java),
+            tags,
+            playedTypes
+        ).updatePerson(
+            8L,
+            PersonUpsertRequest("Renamed Musician", 3L, tagIds = setOf(4L), playedInstrumentTypeIds = setOf(7L))
+        )
+
+        assertEquals("Renamed Musician", result.fullName)
+        assertEquals("Inactive", result.groupName)
+        assertEquals(setOf(4L), person.tags.map { it.id }.toSet())
+        assertEquals(setOf(7L), person.playedInstrumentTypes.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `group leaders must be removed before changing their group`() {
+        val currentGroup = Group().apply { id = 3L; name = "Winds" }
+        val newGroup = Group().apply { id = 4L; name = "Strings" }
+        val user = User().apply { id = 11L; role = Role.GROUP_LEADER }
+        val person = com.treintaytres.user.models.Person().apply {
+            id = 8L
+            fullName = "Example Leader"
+            group = currentGroup
+            this.user = user
+        }
+        val people = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
+        val groups = Mockito.mock(GroupRepository::class.java)
+        Mockito.`when`(groups.findById(4L)).thenReturn(Optional.of(newGroup))
+        val service = PersonService(
+            people,
+            groups,
+            Mockito.mock(TagRepository::class.java),
+            Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            service.updatePerson(8L, PersonUpsertRequest("Example Leader", 4L))
+        }
+        Mockito.verify(people, Mockito.never()).save(person)
+    }
+}

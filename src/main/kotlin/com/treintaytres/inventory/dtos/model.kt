@@ -35,6 +35,37 @@ data class GroupResponse(
 
 data class GroupLeaderRequest(val personId: Long)
 
+data class PersonUpsertRequest(
+    val fullName: String,
+    val groupId: Long,
+    val phone: String? = null,
+    val federated: Boolean = false,
+    val tagIds: Set<Long> = emptySet(),
+    val playedInstrumentTypeIds: Set<Long> = emptySet()
+)
+
+data class InstrumentUpdateRequest(
+    val name: String,
+    val brand: String,
+    val categoryId: Long,
+    val locationId: Long? = null,
+    val tagIds: Set<Long> = emptySet()
+)
+
+data class UniformUpdateRequest(
+    val name: String,
+    val size: String,
+    val categoryId: Long,
+    val locationId: Long? = null,
+    val tagIds: Set<Long> = emptySet()
+)
+
+data class PersonItemAssignmentRequest(val personId: Long, val itemId: Long)
+
+data class LocationChangeRequest(val locationId: Long?, val note: String? = null)
+
+data class StatusChangeRequest(val statusId: Long, val note: String? = null)
+
 data class ItemDto(
     val id: Long,
     val code: String,
@@ -51,12 +82,16 @@ data class InstrumentCreationDto(
     val categoryId: Long,
     val name: String,
     val brand: String,
+    val locationId: Long? = null,
+    val tagIds: Set<Long> = emptySet()
 )
 
 data class UniformCreationDto(
     val categoryId: Long,
     val name: String,
     val size: String,
+    val locationId: Long? = null,
+    val tagIds: Set<Long> = emptySet()
 )
 
 data class PersonDto(
