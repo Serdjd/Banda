@@ -9,15 +9,15 @@ import jakarta.persistence.Table
 
 @Entity
 @Table(name = "tag")
-open class Tag {
+open class Tag : CatalogEntry {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
-    open var id: Long = 0L
+    open override var id: Long = 0L
 
     @Column(name = "name", nullable = false, unique = true, length = 100)
-    open lateinit var name: String
+    open override lateinit var name: String
 
     @Column(name = "active", nullable = false)
-    open var active: Boolean = true
+    open override var active: Boolean = true
 }
