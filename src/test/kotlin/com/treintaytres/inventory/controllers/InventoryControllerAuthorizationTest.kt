@@ -21,7 +21,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
 @SpringJUnitConfig(InventoryControllerAuthorizationTest.Config::class)
 class InventoryControllerAuthorizationTest {
     @Autowired
-    private lateinit var controller: InventoryController
+    private lateinit var controller: ItemController
 
     @Autowired
     private lateinit var itemService: ItemService
@@ -76,6 +76,9 @@ class InventoryControllerAuthorizationTest {
         fun itemService() = Mockito.mock(ItemService::class.java)
 
         @Bean
-        fun controller(itemService: ItemService) = InventoryController(itemService)
+        fun controller(itemService: ItemService) = ItemController(
+            itemService,
+            Mockito.mock(com.treintaytres.inventory.services.InventoryOperationsService::class.java)
+        )
     }
 }

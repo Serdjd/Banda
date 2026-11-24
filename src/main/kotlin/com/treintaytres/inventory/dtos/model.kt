@@ -60,6 +60,15 @@ data class UniformUpdateRequest(
     val tagIds: Set<Long> = emptySet()
 )
 
+data class ItemUpdateRequest(
+    val name: String,
+    val categoryId: Long,
+    val locationId: Long? = null,
+    val tagIds: Set<Long> = emptySet(),
+    val brand: String? = null,
+    val size: String? = null
+)
+
 data class PersonItemAssignmentRequest(val personId: Long, val itemId: Long)
 
 data class LocationChangeRequest(val locationId: Long?, val note: String? = null)

@@ -30,24 +30,19 @@ class InventoryPersistenceModelTest {
     }
 
     @Test
-    fun `assignment rows have surrogate identifiers for repeated cycles`() {
-        assertEquals(Long::class.javaObjectType, PersonInstrument::class.java.getDeclaredField("id").type)
-        val uniformId = Class.forName("com.treintaytres.user.models.PersonUniform")
-            .getDeclaredField("id")
-        assertEquals(Long::class.javaObjectType, uniformId.type)
+    fun `item assignment rows have surrogate identifiers for repeated cycles`() {
+        assertEquals(Long::class.javaObjectType, ItemAssignment::class.java.getDeclaredField("id").type)
     }
 
     @Test
     fun `people and physical items use the shared tag and played-type catalogs`() {
         val personTags = Person::class.java.getDeclaredField("tags")
         val playedTypes = Person::class.java.getDeclaredField("playedInstrumentTypes")
-        val instrumentTags = Instrument::class.java.getDeclaredField("tags")
-        val uniformTags = Uniform::class.java.getDeclaredField("tags")
+        val itemTags = Item::class.java.getDeclaredField("tags")
 
         assertNotNull(personTags.getAnnotation(ManyToMany::class.java))
         assertNotNull(playedTypes.getAnnotation(ManyToMany::class.java))
-        assertNotNull(instrumentTags.getAnnotation(ManyToMany::class.java))
-        assertNotNull(uniformTags.getAnnotation(ManyToMany::class.java))
+        assertNotNull(itemTags.getAnnotation(ManyToMany::class.java))
     }
 
     @Test

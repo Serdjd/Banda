@@ -23,13 +23,9 @@ open class ItemHistory {
     @Column(name = "id", nullable = false)
     open var id: Long = 0L
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "instrument_id")
-    open var instrument: Instrument? = null
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "uniform_id")
-    open var uniform: Uniform? = null
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "item_id", nullable = false)
+    open lateinit var item: Item
 
     @Enumerated(EnumType.STRING)
     @Column(name = "action", nullable = false, length = 32)

@@ -4,6 +4,5 @@ import com.treintaytres.inventory.models.ItemHistory
 import org.springframework.data.jpa.repository.JpaRepository
 
 interface ItemHistoryRepository : JpaRepository<ItemHistory, Long> {
-    fun findByInstrument_IdOrderByChangedAtDesc(instrumentId: Long): List<ItemHistory>
-    fun findByUniform_IdOrderByChangedAtDesc(uniformId: Long): List<ItemHistory>
+    fun findByItem_IdOrderByChangedAtDesc(itemId: Long): List<ItemHistory>
 }
