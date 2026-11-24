@@ -7,12 +7,56 @@ import org.springframework.data.jpa.repository.Query
 
 interface PersonRepository : JpaRepository<Person, Long> {
 
-    @Query("SELECT p.id as id, p.fullName as fullName, COALESCE(instrument.name, '') as instrument, COALESCE(jacket.name, '') as suit, size(p.itemAssignments) as itemsAssigned From person p LEFT JOIN p.mainInstrument instrument LEFT JOIN p.jacket jacket")
+    @Query(
+        value = """
+            SELECT p.id AS id, p.fullname AS fullName,
+                   COALESCE(MAX(CASE WHEN ii.id IS NOT NULL THEN it.name END), '') AS instrument,
+                   COALESCE(MAX(CASE WHEN iu.id IS NOT NULL THEN it.name END), '') AS suit,
+                   CAST(COUNT(ai.id) AS int) AS itemsAssigned
+            FROM person p
+            LEFT JOIN item_assignment ai ON ai.person_id = p.id AND ai.returned_at IS NULL
+            LEFT JOIN item it ON it.id = ai.item_id
+            LEFT JOIN item_instrument ii ON ii.id = it.id
+            LEFT JOIN item_uniform iu ON iu.id = it.id
+            GROUP BY p.id, p.fullname
+        """,
+        nativeQuery = true
+    )
     fun getAll(): PeopleListDto
 
-    @Query("SELECT p.id as id, p.fullName as fullName, COALESCE(instrument.name, '') as instrument, COALESCE(jacket.name, '') as suit, size(p.itemAssignments) as itemsAssigned From person p LEFT JOIN p.mainInstrument instrument LEFT JOIN p.jacket jacket where p.group.id = :groupId")
+    @Query(
+        value = """
+            SELECT p.id AS id, p.fullname AS fullName,
+                   COALESCE(MAX(CASE WHEN ii.id IS NOT NULL THEN it.name END), '') AS instrument,
+                   COALESCE(MAX(CASE WHEN iu.id IS NOT NULL THEN it.name END), '') AS suit,
+                   CAST(COUNT(ai.id) AS int) AS itemsAssigned
+            FROM person p
+            LEFT JOIN item_assignment ai ON ai.person_id = p.id AND ai.returned_at IS NULL
+            LEFT JOIN item it ON it.id = ai.item_id
+            LEFT JOIN item_instrument ii ON ii.id = it.id
+            LEFT JOIN item_uniform iu ON iu.id = it.id
+            WHERE p.group_id = :groupId
+            GROUP BY p.id, p.fullname
+        """,
+        nativeQuery = true
+    )
     fun getAllByGroupId(groupId: Long): PeopleListDto
 
-    @Query("SELECT p.id as id, p.fullName as fullName, COALESCE(instrument.name, '') as instrument, COALESCE(jacket.name, '') as suit, size(p.itemAssignments) as itemsAssigned From person p LEFT JOIN p.mainInstrument instrument LEFT JOIN p.jacket jacket where p.fullName like CONCAT('%', :fullName, '%')")
+    @Query(
+        value = """
+            SELECT p.id AS id, p.fullname AS fullName,
+                   COALESCE(MAX(CASE WHEN ii.id IS NOT NULL THEN it.name END), '') AS instrument,
+                   COALESCE(MAX(CASE WHEN iu.id IS NOT NULL THEN it.name END), '') AS suit,
+                   CAST(COUNT(ai.id) AS int) AS itemsAssigned
+            FROM person p
+            LEFT JOIN item_assignment ai ON ai.person_id = p.id AND ai.returned_at IS NULL
+            LEFT JOIN item it ON it.id = ai.item_id
+            LEFT JOIN item_instrument ii ON ii.id = it.id
+            LEFT JOIN item_uniform iu ON iu.id = it.id
+            WHERE p.fullname LIKE CONCAT('%', :fullName, '%')
+            GROUP BY p.id, p.fullname
+        """,
+        nativeQuery = true
+    )
     fun findPeopleByFullName(fullName: String): PeopleListDto
 }

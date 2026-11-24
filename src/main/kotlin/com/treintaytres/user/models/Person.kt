@@ -1,8 +1,6 @@
 package com.treintaytres.user.models
 
-import com.treintaytres.inventory.models.Instrument
 import com.treintaytres.inventory.models.ItemAssignment
-import com.treintaytres.inventory.models.Uniform
 import com.treintaytres.shared.models.Tag
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -38,14 +36,6 @@ class Person {
 
     @OneToOne(mappedBy = "person")
     var user: User? = null
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "main_instrument")
-    var mainInstrument: Instrument? = null
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "jacket")
-    var jacket: Uniform? = null
 
     @OneToMany(mappedBy = "person")
     var itemAssignments: MutableSet<ItemAssignment> = mutableSetOf()
