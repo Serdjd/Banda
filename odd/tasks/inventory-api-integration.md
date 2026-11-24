@@ -57,6 +57,39 @@ Checks: add end-to-end tests for invite creation/email content, prefilled code, 
 - T3 — S2, S3, S4, S5, S6, S7, S8 — partial (committed; focused tests, GGA, and independent blocker recheck pass; migration 004 applied and schema-validated 2026-11-02) — inline — commit: `07ad81c` — people and inventory APIs, active-group validation, played-type/tag associations, assignment/return and history/location/status endpoints, safe profile response, and focused tests. Risk: item 1 (persisted history and assignment provenance), item 2 (authorization), item 3 (API contracts), item 4 (assignment concurrency).
 - T4 — S9 — inline — partial (committed; focused tests, GGA, and independent blocker recheck pass; migrations 005 and 006 applied and schema-validated 2026-11-02) — commit: `b87221a` — invited-email-bound signup, required phone and played-instrument-type registration, invitation email link/template consistency, and atomic one-time registration. Risk: item 1 (persisted invitation data), item 2 (authorization/security), item 3 (consumed API contract), item 4 (token-consumption concurrency), item 5 (manual database migration).
 
+## Delivery
+
+Strategy selected by the user: `feature-branch-chain`. Published as 1 draft tracker
+plus 12 child PRs, one deliverable work unit each, chained so every PR targets its
+predecessor.
+
+| PR | Branch | Work unit | Lines |
+| --- | --- | --- | --- |
+| #1 | `chore/inventory-feature-chain` | Draft tracker, intentionally empty | 0 |
+| #2 | `fix/invite-registration-authority` | Invitation bound to a group | 726 |
+| #3 | `feat/inventory-persistence` | Catalog persistence and history | 970 |
+| #4 | `feat/inventory-administration` | Catalog and group administration | 1251 |
+| #5 | `feat/inventory-people-api` | People and assignment APIs | 2310 |
+| #6 | `feat/invitation-email-signup` | Signup bound to invitee email | 556 |
+| #7 | `chore/inventory-followups` | Projection test and item sequence | 118 |
+| #8 | `fix/rehearsal-projections` | Rehearsal projection fixes | 66 |
+| #9 | `chore/schema-hygiene` | Index, foreign keys, dead enum | 105 |
+| #10 | `refactor/item-table-unification` | Item base table and unified API | 1652 |
+| #11 | `refactor/inventory-debt` | Person derivation and catalog dedup | 396 |
+| #12 | `feat/inventory-sample-data` | Sample data for the new schema | 374 |
+| #13 | `feat/person-phone-required` | Phone required and JPA alignment | 160 |
+
+Slice boundaries were taken along the existing commit history so every slice is a
+cohesive, independently compilable unit. Six slices exceed the advisory 400-line
+budget (#2, #3, #4, #5, #6, #10) because each is one atomic commit whose parts do not
+compile or pass tests on their own — splitting inside them would produce PRs that
+cannot be verified. One honest slicing pass was made and accepted as the final
+partition.
+
+Verification: all twelve slice tips compile in isolation with `sh gradlew
+compileKotlin` in their own git worktrees, and the tip of the chain reports 99 tests
+with 0 failures. The repository has no CI workflow, so no automated check runs.
+
 ## Log
 - L1 (2026-10-31), original request verbatim:
   > C:\Users\sergi\IdeaProjects\pruebas\backend-api-handoff.md
