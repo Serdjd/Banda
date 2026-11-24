@@ -1,14 +1,13 @@
 package com.treintaytres.inventory.services
 
+import com.treintaytres.inventory.dtos.CatalogReferenceResponse
 import com.treintaytres.inventory.dtos.InstrumentCreationDto
-import com.treintaytres.inventory.dtos.InstrumentUpdateRequest
+import com.treintaytres.inventory.dtos.InventoryItemResponse
 import com.treintaytres.inventory.dtos.ItemRemovedResponse
+import com.treintaytres.inventory.dtos.ItemUpdateRequest
 import com.treintaytres.inventory.dtos.ItemsListResponse
 import com.treintaytres.inventory.dtos.ItemsOverviewResponse
-import com.treintaytres.inventory.dtos.InventoryItemResponse
-import com.treintaytres.inventory.dtos.CatalogReferenceResponse
 import com.treintaytres.inventory.dtos.UniformCreationDto
-import com.treintaytres.inventory.dtos.UniformUpdateRequest
 import com.treintaytres.inventory.models.Category
 import com.treintaytres.inventory.models.Instrument
 import com.treintaytres.inventory.models.Item
@@ -16,11 +15,9 @@ import com.treintaytres.inventory.models.ItemCategory
 import com.treintaytres.inventory.models.Location
 import com.treintaytres.inventory.models.Uniform
 import com.treintaytres.inventory.repositories.CategoryRepository
-import com.treintaytres.inventory.repositories.InstrumentRepository
 import com.treintaytres.inventory.repositories.ItemRepository
 import com.treintaytres.inventory.repositories.ItemStatusRepository
 import com.treintaytres.inventory.repositories.LocationRepository
-import com.treintaytres.inventory.repositories.UniformRepository
 import com.treintaytres.shared.models.Tag
 import com.treintaytres.shared.repositories.TagRepository
 import jakarta.persistence.EntityNotFoundException
@@ -29,58 +26,35 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 @Service
-class ItemService (
-    val itemRepository : ItemRepository,
-    val categoryRepository : CategoryRepository,
+class ItemService(
+    val itemRepository: ItemRepository,
+    val categoryRepository: CategoryRepository,
     val itemStatusRepository: ItemStatusRepository,
     private val locationRepository: LocationRepository? = null,
     private val tagRepository: TagRepository? = null,
     private val inventoryOperationsService: InventoryOperationsService? = null,
-    private val instrumentRepository: InstrumentRepository? = null,
-    private val uniformRepository: UniformRepository? = null,
 ) {
 
     @Transactional(readOnly = true)
-    fun listAll(): ItemsListResponse {
-        return itemRepository.getAll().map {
-            val (assignedTo, assignedAt) = getAssignedData(it)
-            ItemsOverviewResponse(
-                it.id,
-                visibleCode(it),
-                it.name,
-                it.category.name,
-                it.status.name.lowercase(),
-                assignedTo,
-                assignedAt,
-            )
-        }
-    }
+    fun listAll(): ItemsListResponse = itemRepository.getAll().map(::toOverviewResponse)
 
     @Transactional(readOnly = true)
-    fun filterByNameOrCode(value: String): ItemsListResponse {
-        return itemRepository.findItemByNameOrCode(value).map {
-            val (assignedTo, assignedAt) = getAssignedData(it)
-            ItemsOverviewResponse(
-                it.id,
-                visibleCode(it),
-                it.name,
-                it.category.name,
-                it.status.name.lowercase(),
-                assignedTo,
-                assignedAt,
-            )
-        }
-    }
+    fun filterByNameOrCode(value: String): ItemsListResponse =
+        itemRepository.findItemByNameOrCode(value).map(::toOverviewResponse)
 
     @Transactional(readOnly = true)
-    fun listInstruments(): List<InventoryItemResponse> = itemRepository.getAll()
-        .filterIsInstance<Instrument>()
-        .map(::toInventoryResponse)
+    fun listItems(): List<InventoryItemResponse> = itemRepository.getAll().map(::toInventoryResponse)
 
     @Transactional(readOnly = true)
-    fun listUniforms(): List<InventoryItemResponse> = itemRepository.getAll()
-        .filterIsInstance<Uniform>()
-        .map(::toInventoryResponse)
+    fun listInstruments(): List<InventoryItemResponse> =
+        itemRepository.getAllInstruments().map(::toInventoryResponse)
+
+    @Transactional(readOnly = true)
+    fun listUniforms(): List<InventoryItemResponse> =
+        itemRepository.getAllUniforms().map(::toInventoryResponse)
+
+    @Transactional(readOnly = true)
+    fun getItem(id: Long): InventoryItemResponse = toInventoryResponse(findItem(id))
 
     @Transactional(readOnly = true)
     fun getInstrument(id: Long): InventoryItemResponse = itemRepository.findById(id).orElseThrow {
@@ -107,49 +81,39 @@ class ItemService (
         getUniform(addUniform(request).id)
 
     @Transactional
-    fun updateInstrument(id: Long, request: InstrumentUpdateRequest): InventoryItemResponse {
-        val repository = instrumentRepository
-            ?: throw IllegalStateException("Instrument repository is unavailable")
-        val instrument = repository.findByIdForUpdate(id).orElseThrow {
-            EntityNotFoundException("Instrument with id $id not found")
+    fun updateItem(id: Long, request: ItemUpdateRequest): InventoryItemResponse {
+        itemRepository.lockById(id) ?: throw EntityNotFoundException("Item with id $id not found")
+        val item = findItem(id)
+        val expectedType = when (item) {
+            is Instrument -> {
+                require(request.size == null) { "Uniform size cannot be supplied for an instrument" }
+                val brand = request.brand ?: throw IllegalArgumentException("Instrument brand is required")
+                item.brand = requiredName(brand, "Instrument brand")
+                ItemCategory.INSTRUMENT
+            }
+            is Uniform -> {
+                require(request.brand == null) { "Instrument brand cannot be supplied for a uniform" }
+                val size = request.size ?: throw IllegalArgumentException("Uniform size is required")
+                require(UNIFORM_SIZE_PATTERN.matches(size)) { "Uniform size is not a supported universal size" }
+                item.size = size
+                ItemCategory.UNIFORM
+            }
+            else -> throw IllegalArgumentException("Unsupported inventory item type")
         }
-        instrument.category = categoryForUpdate(request.categoryId, ItemCategory.INSTRUMENT, instrument.category)
-        instrument.name = requiredName(request.name, "Instrument name")
-        instrument.brand = requiredName(request.brand, "Instrument brand")
-        val currentLocationId = instrument.location?.id
-        instrument.tags = resolveTags(request.tagIds, instrument.tags.map { it.id }.toSet()).toMutableSet()
-        repository.save(instrument)
+        item.category = categoryForUpdate(request.categoryId, expectedType, item.category)
+        item.name = requiredName(request.name, "Item name")
+        val currentLocationId = item.location?.id
+        item.tags = resolveTags(request.tagIds, item.tags.map { it.id }.toSet()).toMutableSet()
+        itemRepository.save(item)
         if (request.locationId != currentLocationId) {
             (inventoryOperationsService ?: throw IllegalStateException("Inventory operations service is unavailable"))
-                .changeInstrumentLocation(id, request.locationId)
+                .changeLocation(id, request.locationId)
         }
-        return toInventoryResponse(instrument)
-    }
-
-    @Transactional
-    fun updateUniform(id: Long, request: UniformUpdateRequest): InventoryItemResponse {
-        val repository = uniformRepository
-            ?: throw IllegalStateException("Uniform repository is unavailable")
-        val uniform = repository.findByIdForUpdate(id).orElseThrow {
-            EntityNotFoundException("Uniform with id $id not found")
-        }
-        uniform.category = categoryForUpdate(request.categoryId, ItemCategory.UNIFORM, uniform.category)
-        uniform.name = requiredName(request.name, "Uniform name")
-        require(UNIFORM_SIZE_PATTERN.matches(request.size)) { "Uniform size is not a supported universal size" }
-        uniform.size = request.size
-        val currentLocationId = uniform.location?.id
-        uniform.tags = resolveTags(request.tagIds, uniform.tags.map { it.id }.toSet()).toMutableSet()
-        repository.save(uniform)
-        if (request.locationId != currentLocationId) {
-            (inventoryOperationsService ?: throw IllegalStateException("Inventory operations service is unavailable"))
-                .changeUniformLocation(id, request.locationId)
-        }
-        return toInventoryResponse(uniform)
+        return toInventoryResponse(item)
     }
 
     @Transactional
     fun addInstrument(instrument: InstrumentCreationDto): ItemsOverviewResponse {
-
         val category = activeCategory(instrument.categoryId, ItemCategory.INSTRUMENT)
         val name = requiredName(instrument.name, "Instrument name")
         val brand = requiredName(instrument.brand, "Instrument brand")
@@ -177,11 +141,10 @@ class ItemService (
             null,
             null
         )
-
     }
 
     @Transactional
-    fun addUniform(uniform: com.treintaytres.inventory.dtos.UniformCreationDto): ItemsOverviewResponse {
+    fun addUniform(uniform: UniformCreationDto): ItemsOverviewResponse {
         val category = activeCategory(uniform.categoryId, ItemCategory.UNIFORM)
         require(UNIFORM_SIZE_PATTERN.matches(uniform.size)) { "Uniform size is not a supported universal size" }
         val name = requiredName(uniform.name, "Uniform name")
@@ -232,13 +195,26 @@ class ItemService (
         return ItemRemovedResponse(uniform.id, uniform.name)
     }
 
+    private fun findItem(id: Long): Item = itemRepository.findById(id).orElseThrow {
+        EntityNotFoundException("Item with id $id not found")
+    }
+
+    private fun toOverviewResponse(item: Item): ItemsOverviewResponse {
+        val (assignedTo, assignedAt) = getAssignedData(item)
+        return ItemsOverviewResponse(
+            item.id,
+            visibleCode(item),
+            item.name,
+            item.category.name,
+            item.status.name.lowercase(),
+            assignedTo,
+            assignedAt,
+        )
+    }
+
     private fun toInventoryResponse(item: Item): InventoryItemResponse {
         val (assignedTo, assignedAt) = getAssignedData(item)
-        val tags = when (item) {
-            is Instrument -> item.tags
-            is Uniform -> item.tags
-            else -> emptySet()
-        }.map { CatalogReferenceResponse(it.id, it.name) }.sortedBy { it.name }
+        val tags = item.tags.map { CatalogReferenceResponse(it.id, it.name) }.sortedBy { it.name }
         return InventoryItemResponse(
             id = item.id,
             code = visibleCode(item),
@@ -278,15 +254,11 @@ class ItemService (
                 }
             }
 
-    private fun resolveLocation(id: Long?, preservedInactiveId: Long? = null): Location? {
+    private fun resolveLocation(id: Long?): Location? {
         if (id == null) return null
         val repository = locationRepository ?: throw IllegalStateException("Location repository is unavailable")
         return repository.findById(id).orElseThrow { EntityNotFoundException("Location with id $id not found") }
-            .also {
-                require(it.active || it.id == preservedInactiveId) {
-                    "Inactive locations cannot be assigned to new inventory items"
-                }
-            }
+            .also { require(it.active) { "Inactive locations cannot be assigned to new inventory items" } }
     }
 
     private fun resolveTags(ids: Set<Long>, preservedInactiveIds: Set<Long> = emptySet()): List<Tag> {
@@ -304,26 +276,13 @@ class ItemService (
         return value.trim()
     }
 
-    private fun getAssignedData(item: Item): Pair<String?, Instant?> {
-        return when (item) {
-            is Instrument -> {
-                item.personInstruments.firstOrNull {
-                    it.returnedAt == null
-                }?.let { it.person.fullName to it.assignedAt } ?: (null to null)
-            }
-            is Uniform -> {
-                item.personUniforms.firstOrNull {
-                    it.returnedAt == null
-                }?.let { it.person.fullName to it.assignedAt } ?: (null to null)
-            }
-            else -> Pair(null, null)
-        }
-    }
+    private fun getAssignedData(item: Item): Pair<String?, Instant?> =
+        item.assignments.firstOrNull { it.returnedAt == null }
+            ?.let { it.person.fullName to it.assignedAt } ?: (null to null)
 
     private fun visibleCode(item: Item): String = "${item.category.code}-${item.serialCode}"
 
     companion object {
         private val UNIFORM_SIZE_PATTERN = Regex("^(?:XXS|XS|S|M|L|XL|[2-9]XL)$")
     }
-
 }

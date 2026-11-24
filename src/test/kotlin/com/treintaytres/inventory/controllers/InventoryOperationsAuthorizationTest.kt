@@ -21,7 +21,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
 @SpringJUnitConfig(InventoryOperationsAuthorizationTest.Config::class)
 class InventoryOperationsAuthorizationTest {
     @Autowired
-    private lateinit var controller: InventoryOperationsController
+    private lateinit var controller: ItemController
 
     @Autowired
     private lateinit var operations: InventoryOperationsService
@@ -44,15 +44,15 @@ class InventoryOperationsAuthorizationTest {
         val request = PersonItemAssignmentRequest(8L, 22L)
 
         assertThrows(AccessDeniedException::class.java) {
-            controller.assignInstrument(request)
+            controller.assign(request)
         }
-        Mockito.verify(operations, Mockito.never()).assignInstrument(8L, 22L)
+        Mockito.verify(operations, Mockito.never()).assign(8L, 22L)
     }
 
     @Test
     fun `admins and group leaders may assign inventory`() {
         val request = PersonItemAssignmentRequest(8L, 22L)
-        Mockito.`when`(operations.assignInstrument(8L, 22L))
+        Mockito.`when`(operations.assign(8L, 22L))
             .thenThrow(IllegalArgumentException("Test sentinel"))
 
         listOf(Role.ADMIN, Role.GROUP_LEADER).forEach { role ->
@@ -60,7 +60,7 @@ class InventoryOperationsAuthorizationTest {
                 "test-user", null, listOf(SimpleGrantedAuthority("ROLE_${role.name}"))
             )
             assertThrows(IllegalArgumentException::class.java) {
-                controller.assignInstrument(request)
+                controller.assign(request)
             }
         }
     }
@@ -73,6 +73,6 @@ class InventoryOperationsAuthorizationTest {
 
         @Bean
         fun controller(operations: InventoryOperationsService) =
-            InventoryOperationsController(operations, Mockito.mock(com.treintaytres.inventory.services.ItemService::class.java))
+            ItemController(Mockito.mock(com.treintaytres.inventory.services.ItemService::class.java), operations)
     }
 }

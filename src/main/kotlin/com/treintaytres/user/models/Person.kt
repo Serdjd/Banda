@@ -1,9 +1,8 @@
 package com.treintaytres.user.models
 
 import com.treintaytres.inventory.models.Instrument
-import com.treintaytres.inventory.models.PersonInstrument
+import com.treintaytres.inventory.models.ItemAssignment
 import com.treintaytres.inventory.models.Uniform
-import com.treintaytres.user.models.PlayedInstrumentType
 import com.treintaytres.shared.models.Tag
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -12,15 +11,16 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
-import jakarta.persistence.ManyToMany
 import jakarta.persistence.JoinTable
+import jakarta.persistence.ManyToMany
+import jakarta.persistence.ManyToOne
 import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import org.hibernate.annotations.ColumnDefault
 
 @Entity(name = "person")
 class Person {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
@@ -48,10 +48,7 @@ class Person {
     var jacket: Uniform? = null
 
     @OneToMany(mappedBy = "person")
-    var instrumentAssignments: MutableSet<PersonInstrument> = mutableSetOf()
-
-    @OneToMany(mappedBy = "person")
-    var uniformAssignments: MutableSet<PersonUniform> = mutableSetOf()
+    var itemAssignments: MutableSet<ItemAssignment> = mutableSetOf()
 
     @ManyToMany
     @JoinTable(

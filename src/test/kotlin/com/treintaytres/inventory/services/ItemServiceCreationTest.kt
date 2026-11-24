@@ -1,9 +1,8 @@
 package com.treintaytres.inventory.services
 
 import com.treintaytres.inventory.dtos.InstrumentCreationDto
-import com.treintaytres.inventory.dtos.InstrumentUpdateRequest
+import com.treintaytres.inventory.dtos.ItemUpdateRequest
 import com.treintaytres.inventory.dtos.UniformCreationDto
-import com.treintaytres.inventory.dtos.UniformUpdateRequest
 import com.treintaytres.inventory.models.Category
 import com.treintaytres.inventory.models.Instrument
 import com.treintaytres.inventory.models.Location
@@ -11,8 +10,6 @@ import com.treintaytres.inventory.models.ItemCategory
 import com.treintaytres.inventory.models.Uniform
 import com.treintaytres.inventory.repositories.CategoryRepository
 import com.treintaytres.inventory.repositories.ItemRepository
-import com.treintaytres.inventory.repositories.InstrumentRepository
-import com.treintaytres.inventory.repositories.UniformRepository
 import com.treintaytres.inventory.models.ItemStatus
 import com.treintaytres.inventory.repositories.ItemStatusRepository
 import com.treintaytres.inventory.repositories.LocationRepository
@@ -197,19 +194,16 @@ class ItemServiceCreationTest {
             status = ItemStatus().apply { id = 1L; name = "AVAILABLE" }
         }
         val items = Mockito.mock(ItemRepository::class.java)
-        val lockedItems = Mockito.mock(InstrumentRepository::class.java)
-        Mockito.`when`(lockedItems.findByIdForUpdate(22L)).thenReturn(Optional.of(instrument))
-        Mockito.`when`(lockedItems.save(instrument)).thenReturn(instrument)
+        Mockito.`when`(items.findById(22L)).thenReturn(Optional.of(instrument))
+        Mockito.`when`(items.save(instrument)).thenReturn(instrument)
         val categories = Mockito.mock(CategoryRepository::class.java)
         Mockito.`when`(categories.findById(6L)).thenReturn(Optional.of(newCategory))
 
         val response = ItemService(
             items,
             categories,
-            Mockito.mock(ItemStatusRepository::class.java),
-            instrumentRepository = lockedItems
-        )
-            .updateInstrument(22L, InstrumentUpdateRequest("Bass clarinet", "New brand", 6L))
+            Mockito.mock(ItemStatusRepository::class.java)
+        ).updateItem(22L, ItemUpdateRequest("Bass clarinet", 6L, brand = "New brand"))
 
         assertEquals(103L, instrument.serialCode)
         assertEquals("BC-103", response.code)
@@ -235,9 +229,8 @@ class ItemServiceCreationTest {
         val location = Location().apply { id = 5L; name = "Storage" }
         val tag = Tag().apply { id = 7L; name = "Fragile" }
         val items = Mockito.mock(ItemRepository::class.java)
-        val lockedItems = Mockito.mock(InstrumentRepository::class.java)
-        Mockito.`when`(lockedItems.findByIdForUpdate(22L)).thenReturn(Optional.of(instrument))
-        Mockito.`when`(lockedItems.save(instrument)).thenReturn(instrument)
+        Mockito.`when`(items.findById(22L)).thenReturn(Optional.of(instrument))
+        Mockito.`when`(items.save(instrument)).thenReturn(instrument)
         val categories = Mockito.mock(CategoryRepository::class.java)
         Mockito.`when`(categories.findById(6L)).thenReturn(Optional.of(category))
         val locations = Mockito.mock(LocationRepository::class.java)
@@ -252,13 +245,18 @@ class ItemServiceCreationTest {
             Mockito.mock(ItemStatusRepository::class.java),
             locations,
             tags,
-            operations,
-            lockedItems
-        ).updateInstrument(22L, InstrumentUpdateRequest("Bass clarinet", "New brand", 6L, 5L, setOf(7L)))
+            operations
+        ).updateItem(22L, ItemUpdateRequest(
+            name = "Bass clarinet",
+            categoryId = 6L,
+            locationId = 5L,
+            tagIds = setOf(7L),
+            brand = "New brand"
+        ))
 
         assertEquals(listOf("Fragile"), response.tags.map { it.name })
         assertEquals(103L, instrument.serialCode)
-        Mockito.verify(operations).changeInstrumentLocation(22L, 5L)
+        Mockito.verify(operations).changeLocation(22L, 5L)
     }
 
     @Test
@@ -283,9 +281,8 @@ class ItemServiceCreationTest {
             status = ItemStatus().apply { id = 1L; name = "AVAILABLE" }
         }
         val items = Mockito.mock(ItemRepository::class.java)
-        val lockedItems = Mockito.mock(InstrumentRepository::class.java)
-        Mockito.`when`(lockedItems.findByIdForUpdate(22L)).thenReturn(Optional.of(instrument))
-        Mockito.`when`(lockedItems.save(instrument)).thenReturn(instrument)
+        Mockito.`when`(items.findById(22L)).thenReturn(Optional.of(instrument))
+        Mockito.`when`(items.save(instrument)).thenReturn(instrument)
         val categories = Mockito.mock(CategoryRepository::class.java)
         Mockito.`when`(categories.findById(6L)).thenReturn(Optional.of(inactiveCategory))
         val locations = Mockito.mock(LocationRepository::class.java)
@@ -298,9 +295,14 @@ class ItemServiceCreationTest {
             categories,
             Mockito.mock(ItemStatusRepository::class.java),
             locations,
-            tags,
-            instrumentRepository = lockedItems
-        ).updateInstrument(22L, InstrumentUpdateRequest("Clarinet renamed", "Example", 6L, 5L, setOf(7L)))
+            tags
+        ).updateItem(22L, ItemUpdateRequest(
+            name = "Clarinet renamed",
+            categoryId = 6L,
+            locationId = 5L,
+            tagIds = setOf(7L),
+            brand = "Example"
+        ))
 
         assertEquals(6L, response.categoryId)
         assertEquals(5L, response.locationId)
@@ -326,9 +328,8 @@ class ItemServiceCreationTest {
             status = ItemStatus().apply { id = 1L; name = "AVAILABLE" }
         }
         val items = Mockito.mock(ItemRepository::class.java)
-        val lockedItems = Mockito.mock(InstrumentRepository::class.java)
-        Mockito.`when`(lockedItems.findByIdForUpdate(22L)).thenReturn(Optional.of(instrument))
-        Mockito.`when`(lockedItems.save(instrument)).thenReturn(instrument)
+        Mockito.`when`(items.findById(22L)).thenReturn(Optional.of(instrument))
+        Mockito.`when`(items.save(instrument)).thenReturn(instrument)
         val categories = Mockito.mock(CategoryRepository::class.java)
         Mockito.`when`(categories.findById(6L)).thenReturn(Optional.of(category))
         val operations = Mockito.mock(InventoryOperationsService::class.java)
@@ -339,11 +340,15 @@ class ItemServiceCreationTest {
             Mockito.mock(ItemStatusRepository::class.java),
             Mockito.mock(LocationRepository::class.java),
             Mockito.mock(TagRepository::class.java),
-            operations,
-            lockedItems
-        ).updateInstrument(22L, InstrumentUpdateRequest("Bass clarinet", "Example", 6L, locationId = null))
+            operations
+        ).updateItem(22L, ItemUpdateRequest(
+            name = "Bass clarinet",
+            categoryId = 6L,
+            locationId = null,
+            brand = "Example"
+        ))
 
-        Mockito.verify(operations).changeInstrumentLocation(22L, null)
+        Mockito.verify(operations).changeLocation(22L, null)
     }
 
     @Test
@@ -365,11 +370,10 @@ class ItemServiceCreationTest {
             status = ItemStatus().apply { id = 1L; name = "AVAILABLE" }
         }
         val items = Mockito.mock(ItemRepository::class.java)
+        Mockito.`when`(items.findById(22L)).thenReturn(Optional.of(instrument))
+        Mockito.`when`(items.save(instrument)).thenReturn(instrument)
         val categories = Mockito.mock(CategoryRepository::class.java)
         Mockito.`when`(categories.findById(6L)).thenReturn(Optional.of(category))
-        val lockedItems = Mockito.mock(InstrumentRepository::class.java)
-        Mockito.`when`(lockedItems.findByIdForUpdate(22L)).thenReturn(Optional.of(instrument))
-        Mockito.`when`(lockedItems.save(instrument)).thenReturn(instrument)
 
         ItemService(
             items,
@@ -377,11 +381,15 @@ class ItemServiceCreationTest {
             Mockito.mock(ItemStatusRepository::class.java),
             Mockito.mock(LocationRepository::class.java),
             Mockito.mock(TagRepository::class.java),
-            Mockito.mock(InventoryOperationsService::class.java),
-            lockedItems
-        ).updateInstrument(22L, InstrumentUpdateRequest("Bass clarinet", "Example", 6L, 5L))
+            Mockito.mock(InventoryOperationsService::class.java)
+        ).updateItem(22L, ItemUpdateRequest(
+            name = "Bass clarinet",
+            categoryId = 6L,
+            locationId = 5L,
+            brand = "Example"
+        ))
 
-        Mockito.verify(lockedItems).findByIdForUpdate(22L)
+        Mockito.verify(items).lockById(22L)
     }
 
     @Test
@@ -402,18 +410,17 @@ class ItemServiceCreationTest {
         }
         val categories = Mockito.mock(CategoryRepository::class.java)
         Mockito.`when`(categories.findById(5L)).thenReturn(Optional.of(category))
-        val lockedUniforms = Mockito.mock(UniformRepository::class.java)
-        Mockito.`when`(lockedUniforms.findByIdForUpdate(25L)).thenReturn(Optional.of(uniform))
-        Mockito.`when`(lockedUniforms.save(uniform)).thenReturn(uniform)
+        val items = Mockito.mock(ItemRepository::class.java)
+        Mockito.`when`(items.findById(25L)).thenReturn(Optional.of(uniform))
+        Mockito.`when`(items.save(uniform)).thenReturn(uniform)
 
         ItemService(
-            Mockito.mock(ItemRepository::class.java),
+            items,
             categories,
-            Mockito.mock(ItemStatusRepository::class.java),
-            uniformRepository = lockedUniforms
-        ).updateUniform(25L, UniformUpdateRequest("Jacket", "4XL", 5L))
+            Mockito.mock(ItemStatusRepository::class.java)
+        ).updateItem(25L, ItemUpdateRequest("Jacket", 5L, size = "4XL"))
 
-        Mockito.verify(lockedUniforms).findByIdForUpdate(25L)
+        Mockito.verify(items).lockById(25L)
         assertEquals(104L, uniform.serialCode)
         assertEquals("4XL", uniform.size)
     }
@@ -434,7 +441,7 @@ class ItemServiceCreationTest {
             status = ItemStatus().apply { id = 1L; name = "AVAILABLE" }
         }
         val items = Mockito.mock(ItemRepository::class.java)
-        Mockito.`when`(items.getAll()).thenReturn(listOf(uniform))
+        Mockito.`when`(items.getAllUniforms()).thenReturn(listOf(uniform))
 
         val response = ItemService(
             items,

@@ -5,43 +5,43 @@ import com.treintaytres.user.models.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import org.hibernate.annotations.ColumnDefault
 import java.time.Instant
 
+/**
+ * One assignment cycle for any inventory item. A partial unique index on item_id
+ * where returned_at is null enforces at most one active assignment per item.
+ */
 @Entity
-@Table(name = "person_instrument")
-open class PersonInstrument {
+@Table(name = "item_assignment")
+open class ItemAssignment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
-    var id: Long? = null
+    open var id: Long? = null
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "person_id")
-    lateinit var person: Person
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "item_id", nullable = false)
+    open lateinit var item: Item
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "item_id")
-    lateinit var instrument: Instrument
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "person_id", nullable = false)
+    open lateinit var person: Person
 
     @ColumnDefault("now()")
     @Column(name = "assigned_at", nullable = false)
-    var assignedAt: Instant = Instant.now()
+    open var assignedAt: Instant = Instant.now()
 
     @Column(name = "returned_at")
-    var returnedAt: Instant? = null
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_by")
-    var assignedBy: Person? = null
+    open var returnedAt: Instant? = null
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_by_user_id")
-    var assignedByUser: User? = null
+    open var assignedByUser: User? = null
 }

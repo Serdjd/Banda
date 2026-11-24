@@ -8,6 +8,32 @@ import org.junit.jupiter.api.Test
 
 class InventoryMigrationContractTest {
     @Test
+    fun `item unification migration is transactional preserves history and retains legacy sources`() {
+        val sql = Files.readString(Path.of("database/migrations/008_item_unification.sql"))
+
+        assertTrue(sql.contains("BEGIN;"))
+        assertTrue(sql.contains("COMMIT;"))
+        assertTrue(sql.contains("ALTER TABLE item_history ADD COLUMN IF NOT EXISTS item_id BIGINT"))
+        assertTrue(sql.contains("SET item_id = COALESCE(instrument_id, uniform_id)"))
+        assertTrue(sql.contains("ALTER TABLE item_history ALTER COLUMN item_id SET NOT NULL"))
+        assertTrue(sql.contains("item_history_item_fk FOREIGN KEY (item_id) REFERENCES item (id)"))
+        assertTrue(sql.contains("item copy mismatch"))
+        assertTrue(sql.contains("assignment copy mismatch"))
+        assertTrue(sql.contains("item_tag copy mismatch"))
+        assertTrue(sql.contains("SELECT count(*) INTO history_rows FROM item_history"))
+        listOf(
+            "legacy_instrument",
+            "legacy_uniform",
+            "legacy_person_instrument",
+            "legacy_person_uniform",
+            "legacy_instrument_tag",
+            "legacy_uniform_tag"
+        ).forEach { legacyName -> assertTrue(sql.contains(legacyName)) }
+        assertTrue(sql.contains("ALTER TABLE public.%I RENAME TO %I"))
+        assertFalse(Regex("""DROP\s+TABLE""", RegexOption.IGNORE_CASE).containsMatchIn(sql))
+    }
+
+    @Test
     fun `manual migration preserves required T1 persistence rules`() {
         val sql = Files.readString(
             Path.of("database/migrations/002_inventory_catalogs_and_history.sql")
