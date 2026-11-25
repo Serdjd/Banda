@@ -42,10 +42,11 @@ class RefreshTokenRotationRegressionTest {
                 }
                 "findByTokenWithUser" -> rows[invocation.getArgument<String>(0)]
                 "rotate" -> {
+                    val rowId = invocation.getArgument<Long>(0)
                     val currentToken = invocation.getArgument<String>(1)
                     val newToken = invocation.getArgument<String>(2)
                     val row = rows[currentToken]
-                    if (row == null) {
+                    if (row == null || row.id != rowId) {
                         0L
                     } else {
                         rows.remove(currentToken)
@@ -114,7 +115,6 @@ class RefreshTokenRotationRegressionTest {
         val service = RefreshTokenService(refreshTokenRepository)
         val raw = service.createToken(user(), "", "")
         val hashesBefore = rows.keys.toList()
-        val expiryBefore = onlyRow().expiredAt
         onlyRow().expiredAt = Instant.now().minus(1, ChronoUnit.DAYS)
 
         assertThrows(TokenExpiredException::class.java) { service.refresh(raw, "client-agent", "9.9.9.9") }
@@ -124,7 +124,6 @@ class RefreshTokenRotationRegressionTest {
         assertEquals("", onlyRow().userAgent, "userAgent must not be overwritten by a rejected refresh")
         assertEquals("", onlyRow().ipAddress)
         assertTrue(onlyRow().expiredAt.isBefore(Instant.now()), "expiry must stay untouched")
-        onlyRow().expiredAt = expiryBefore
     }
 
     @Test

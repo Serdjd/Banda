@@ -17,6 +17,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -78,6 +79,17 @@ class RefreshTokenServiceTest {
         assertSame(user, saved.user)
         assertEquals("client-agent", saved.userAgent)
         assertEquals("10.0.0.7", saved.ipAddress)
+    }
+
+    @Test
+    fun `the session window is thirty days`() {
+        assertEquals(Duration.ofDays(30), RefreshToken.TTL)
+        assertEquals(45, RefreshToken.IP_ADDRESS_MAX_LENGTH)
+        val initialWindow = Duration.between(Instant.now(), RefreshToken().expiredAt)
+        assertTrue(
+            initialWindow > Duration.ofDays(30).minusSeconds(5) && initialWindow < Duration.ofDays(30).plusSeconds(5),
+            "a new refresh token must start with a 30-day window, was $initialWindow"
+        )
     }
 
     @Test

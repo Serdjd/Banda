@@ -9,6 +9,7 @@ import com.treintaytres.auth.exceptions.InvalidTokenException
 import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
 import com.treintaytres.auth.exceptions.TokenExpiredException
 import com.treintaytres.user.models.User
+import com.treintaytres.auth.models.RefreshToken
 import com.treintaytres.auth.services.AuthenticationService
 import com.treintaytres.auth.services.JwtService
 import com.treintaytres.auth.services.TokenService
@@ -19,8 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
-
-private const val MAX_IP_ADDRESS_LENGTH = 45
 
 @RequestMapping("/auth")
 @RestController
@@ -74,8 +73,10 @@ class AuthenticationController(
     ): ResponseEntity<AuthResponse> {
         val userAgent = refreshTokenRequest?.userAgent?.trim().orEmpty()
         val ipAddress = refreshTokenRequest?.ipAddress?.trim().orEmpty()
-        if (ipAddress.length > MAX_IP_ADDRESS_LENGTH) {
-            throw InvalidRequestException("ipAddress must not exceed $MAX_IP_ADDRESS_LENGTH characters")
+        if (ipAddress.length > RefreshToken.IP_ADDRESS_MAX_LENGTH) {
+            throw InvalidRequestException(
+                "ipAddress must not exceed ${RefreshToken.IP_ADDRESS_MAX_LENGTH} characters"
+            )
         }
 
         return try {

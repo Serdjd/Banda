@@ -4,6 +4,7 @@ import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.security.SignatureException
 import org.springframework.http.HttpStatus
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.http.ProblemDetail
 import org.springframework.security.authentication.AccountStatusException
 import org.springframework.security.authentication.BadCredentialsException
@@ -40,6 +41,10 @@ class GlobalExceptionHandler {
             is InvalidRequestException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)
                 errorDetail.setProperty("description", "The request is not valid")
+            }
+            is HttpMediaTypeNotSupportedException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, e.message)
+                errorDetail.setProperty("description", "The content type is not supported")
             }
             is HttpMessageNotReadableException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)

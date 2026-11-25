@@ -44,8 +44,8 @@ Checks: rotation passes `now + 30 days` (within a few seconds of it) to the UPDA
 
 ### S6 — A bad request body answers 4xx, never 500
 User request, verbatim: «lo del Post con body vacio ... me preocupa».
-Acceptance: on any endpoint, an unreadable or empty body answers `400`, never `500`. On `POST /auth/refresh`, an empty body, `{}` or a blank `refreshToken` answers `401` (the request is understood, the credential is missing or invalid), and a malformed JSON body answers `400`.
-Checks: `POST /auth/refresh` with no body, `{}` and a blank token all answer 401; a broken JSON body answers 400 through `GlobalExceptionHandler`.
+Acceptance: client input answers a 4xx, never `500`: an unreadable body answers `400`, a body sent with an unsupported content type answers `415`. On `POST /auth/refresh`, an empty body, `{}` or a blank `refreshToken` answers `401` (the request is understood, the credential is missing or invalid), and a malformed JSON body answers `400`.
+Checks: `POST /auth/refresh` with no body, `{}` and a blank token all answer 401; a broken JSON body answers 400 and an unsupported content type answers 415, both through `GlobalExceptionHandler`.
 
 ### S7 — Client-supplied metadata is validated before it reaches a column
 User request, verbatim: «el ipAdrees me preocupa».
@@ -73,3 +73,4 @@ L4 — Verification round 1 (independent): S1, S2, S3, S4 met; baseline RED obse
 L5 — Evidence recorded: `./gradlew test` green at 119 tests on the committed tree (baseline 102); 120 in the worktree, the extra one being the unrelated, untracked `GroupPersistenceModelTest`.
 L6 — Verification round 2 (delta `b9550a6`): downstream non-expiry behaviour identical to base `a63263d` (one dispatch, one resolver call, nothing swallowed); the new guard fails only on `8581749`; expired token yields the same 403 as no token on `/users/me` and now reaches `/auth/refresh`. `JwtAuthenticationFilterDownstreamFailureTest` added to pin the pre-existing downstream contract.
 L7 — User request (verbatim): «la sesión se tiene que extender al refrescar y lo del Post con body vacio y el ipAdrees me preocupa» — becomes S5, S6 and S7 with T6, T7 and T8.
+L8 — Verification round 3 (delta `c8a385a`, S5-S7): no blockers, all three specs met, RED proven for the HTTP-level tests (500 before, 401/400 after). Advisories acted on: `HttpMediaTypeNotSupportedException` now answers 415 instead of 500, `TTL_DAYS`/`IP_ADDRESS_MAX_LENGTH` are the single source for the window, the column default, the `ip_address` width and the controller bound, and the product decision (30 days) is pinned by its own test. Advisories left open: real PostgreSQL execution of the rotate UPDATE (no isolated instance; the HQL and parameter binding are validated by the passing context load), and Tomcat-level oversized-body limits (MockMvc bypasses the container).

@@ -34,17 +34,23 @@ class RefreshToken {
     @Column(name = "user_agent", nullable = false, length = Integer.MAX_VALUE)
     lateinit var userAgent: String
 
-    @Column(name = "ip_address", nullable = false, length = 45)
+    @Column(name = "ip_address", nullable = false, length = IP_ADDRESS_MAX_LENGTH)
     lateinit var ipAddress: String
 
-    @ColumnDefault("(now() + '30 day'::interval)")
+    @ColumnDefault("(now() + '" + TTL_DAYS + " day'::interval)")
     @Column(name = "expired_at", nullable = false)
     var expiredAt: Instant = Instant.now().plus(TTL)
 
     fun isExpired(): Boolean = expiredAt.isBefore(Instant.now())
 
     companion object {
+        /** Lifetime of a refresh token in days, renewed from scratch on every successful rotation. */
+        const val TTL_DAYS = 30
+
         /** Lifetime of a refresh token, renewed from scratch on every successful rotation. */
-        val TTL: Duration = Duration.ofDays(30)
+        val TTL: Duration = Duration.ofDays(TTL_DAYS.toLong())
+
+        /** Width of the `ip_address` column, so callers can bound client input to it. */
+        const val IP_ADDRESS_MAX_LENGTH = 45
     }
 }
