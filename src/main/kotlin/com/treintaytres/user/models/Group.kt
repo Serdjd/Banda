@@ -13,7 +13,7 @@ import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 
 @Entity
-@Table(name = "group")
+@Table(name = "\"group\"")
 class Group {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "group_id_gen")
