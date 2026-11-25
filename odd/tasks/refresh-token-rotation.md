@@ -38,12 +38,18 @@ Checks: RED/GREEN unit tests for `createToken` (stored hash ≠ returned value),
 Out of scope: multi-device token families, revocation lists, reuse detection, `RefreshToken` schema changes (columns already exist; `ddl-auto: validate` stays satisfied), and `userAgent`/`ipAddress` capture at login/signup (still `""`).
 
 ## Tasks
-- T1 — S3, S4 — inline — `JwtAuthenticationFilter` tolerates `ExpiredJwtException` + filter unit test. Commit 1.
-- T2 — S2, S4 — inline — `RefreshToken.isExpired`, `RefreshTokenRepository.findByTokenWithUser`/`rotate`, dead `updateRefreshToken` and `UserRepository.findByEmailAndRefreshToken` removed. Commit 2.
-- T3 — S1, S2, S4 — inline — `RefreshTokenService` (raw out, single hash, expiry, verified rotation, no `currentUser()`), `AuthenticationService.refresh(refreshToken, userAgent, ipAddress)`, `RefreshTokenRequest`, `AuthenticationController` 401 mapping. Commit 2.
-- T4 — S1-S4 — inline — RED/GREEN tests: `RefreshTokenServiceTest`, `AuthenticationControllerRefreshTest`, `JwtAuthenticationFilterTest`; `./gradlew test`. Commit 2.
+- T1 — S3, S4 — inline — `JwtAuthenticationFilter` tolerates `ExpiredJwtException` + filter unit test. Commit 1 (`bed8e45`). Risk: item 3 (the filter runs on every request).
+- T2 — S2, S4 — inline — `RefreshToken.isExpired`, `RefreshTokenRepository.findByTokenWithUser`/`rotate`, dead `updateRefreshToken` and `UserRepository.findByEmailAndRefreshToken` removed. Commit 2 (`8581749`).
+- T3 — S1, S2, S4 — inline — `RefreshTokenService` (raw out, single hash, expiry, verified rotation, no `currentUser()`), `AuthenticationService.refresh(refreshToken, userAgent, ipAddress)`, `RefreshTokenRequest`, `AuthenticationController` 401 mapping. Commit 2 (`8581749`). Risk: item 2 (refresh-token handling), item 3 (request body and the value returned as the refresh token).
+- T4 — S1-S4 — inline — RED/GREEN tests: `RefreshTokenServiceTest`, `AuthenticationControllerRefreshTest`, `JwtAuthenticationFilterTest`; `./gradlew test` 115/115. Commit 2 (`8581749`).
+- T5 — S3, S4 — inline — verification round 1 found that the new expiry branch also wrapped `filterChain.doFilter`, so a downstream `ExpiredJwtException` re-dispatched the chain (double dispatch, resolver bypassed). Parsing and chain dispatch were split, `RefreshTokenRotationRegressionTest` and `JwtAuthenticationFilterDownstreamExpiryTest` added. Commit 3 (`b9550a6`). Risk: item 3.
+
+## Solution shape
+Commit 1 and 2 are independent review slices (filter vs. refresh flow); commit 3 is the verification fix on top of commit 1's behaviour.
 
 ## Log
 L1 — User request (verbatim): «hay un problema en el refresh token, cuando llamo al endpoint con el token caducado, no es capaz de encontrar al current user y la función de extensión (currentUser) da un error class java.lang.String cannot be cast to class com.treintaytres.user.models.User»
 L2 — Exploration evidence: `/auth/**` is `permitAll` (`SecurityConfiguration.kt:31-33`), so `AnonymousAuthenticationFilter` installs a `String` principal; `RefreshTokenService.refresh` calls `currentUser()` only to build the `UPDATE` predicate (`RefreshTokenService.kt:52`, cast at `Extensions.kt:6`). Independent defects found: `createToken` returns the stored hash (`:37-42`), `findByEmailAndRefreshToken` compares the stored hash to the raw client value (`UserRepository.kt:14-15`), `refresh` hashes the incoming value a second time and ignores the update count (`:49-54`), `RefreshToken.expiredAt` is never read, and `JwtAuthenticationFilter` aborts the chain on `ExpiredJwtException` (`:42,55`).
 L3 — User decisions (verbatim option labels): «Solo con el refresh token (recomendado)» and «Flujo completo + tests (recomendado)».
+L4 — Verification round 1 (independent): S1, S2, S3, S4 met; baseline RED observed; 114 tests vs 102 at baseline. Findings acted on: the expiry branch swallowed downstream `ExpiredJwtException` and re-dispatched the chain (fixed in `b9550a6`, pinned by `JwtAuthenticationFilterDownstreamExpiryTest`). Findings left as advisories, not change-caused: `POST /auth/refresh` with an empty body still answers 500 (pre-existing), rotation never extends `expiredAt` (pre-existing, out of scope per S4), a client-supplied `ipAddress` longer than 45 characters would fail at the column, and an omitted `userAgent`/`ipAddress` overwrites the stored `""`.
+L5 — Evidence recorded: `./gradlew test` green at 119 tests (baseline 102).
