@@ -6,6 +6,7 @@ import com.treintaytres.auth.models.RefreshToken
 import com.treintaytres.auth.repositories.RefreshTokenRepository
 import com.treintaytres.user.models.User
 import org.springframework.stereotype.Service
+import java.time.Instant
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -67,8 +68,9 @@ class RefreshTokenService(
             id = tokenId,
             currentToken = storedToken.token,
             newToken = hashToken(newToken),
-            userAgent = userAgent,
-            ipAddress = ipAddress,
+            userAgent = userAgent.ifBlank { storedToken.userAgent },
+            ipAddress = ipAddress.ifBlank { storedToken.ipAddress },
+            expiredAt = Instant.now().plus(RefreshToken.TTL),
         )
         if (rotatedRows != 1L) throw InvalidTokenException()
 

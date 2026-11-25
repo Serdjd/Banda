@@ -3,6 +3,7 @@ package com.treintaytres.auth.exceptions
 import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.security.SignatureException
 import org.springframework.http.HttpStatus
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.http.ProblemDetail
 import org.springframework.security.authentication.AccountStatusException
 import org.springframework.security.authentication.BadCredentialsException
@@ -35,6 +36,14 @@ class GlobalExceptionHandler {
             is SignatureException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.message)
                 errorDetail.setProperty("description", "The JWT signature is incorrect")
+            }
+            is InvalidRequestException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)
+                errorDetail.setProperty("description", "The request is not valid")
+            }
+            is HttpMessageNotReadableException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)
+                errorDetail.setProperty("description", "The request body is missing or unreadable")
             }
             is ExpiredJwtException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.message)

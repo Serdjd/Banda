@@ -37,12 +37,30 @@ Acceptance:
 Checks: RED/GREEN unit tests for `createToken` (stored hash ≠ returned value), `refresh` (rotated `newToken` = hash of the returned raw value; unknown, expired and non-updating rotations throw).
 Out of scope: multi-device token families, revocation lists, reuse detection, `RefreshToken` schema changes (columns already exist; `ddl-auto: validate` stays satisfied), and `userAgent`/`ipAddress` capture at login/signup (still `""`).
 
+### S5 — Rotation extends the session
+User request, verbatim: «la sesión se tiene que extender al refrescar».
+Acceptance: every successful rotation sets `refresh_token.expired_at` to `now + 30 days` (the window the entity and the column default already declare, in a single place), so a session used within the window never dies at the original 30-day mark. Nothing else about the row changes on rejection: a rejected refresh leaves `expired_at` untouched.
+Checks: rotation passes `now + 30 days` (within a few seconds of it) to the UPDATE; a rejected refresh never calls the UPDATE.
+
+### S6 — A bad request body answers 4xx, never 500
+User request, verbatim: «lo del Post con body vacio ... me preocupa».
+Acceptance: on any endpoint, an unreadable or empty body answers `400`, never `500`. On `POST /auth/refresh`, an empty body, `{}` or a blank `refreshToken` answers `401` (the request is understood, the credential is missing or invalid), and a malformed JSON body answers `400`.
+Checks: `POST /auth/refresh` with no body, `{}` and a blank token all answer 401; a broken JSON body answers 400 through `GlobalExceptionHandler`.
+
+### S7 — Client-supplied metadata is validated before it reaches a column
+User request, verbatim: «el ipAdrees me preocupa».
+Acceptance: `refreshTokenRequest.ipAddress` is trimmed; blank means absent, so the values already stored on the row are kept; a non-blank value must be at most 45 characters (`refresh_token.ip_address` is `varchar(45)`), otherwise the request answers `400` instead of reaching the database. `userAgent` keeps its `Integer.MAX_VALUE` column and is only trimmed. Validation lives at the boundary, so `RefreshTokenService` never receives an out-of-range value from the HTTP entry point.
+Checks: a 46-character `ipAddress` answers 400 and the service is never called; a valid `ipAddress` reaches the service trimmed; a blank one keeps the stored value on rotation.
+
 ## Tasks
 - T1 — S3, S4 — inline — `JwtAuthenticationFilter` tolerates `ExpiredJwtException` + filter unit test. Commit 1 (`bed8e45`). Risk: item 3 (the filter runs on every request).
 - T2 — S2, S4 — inline — `RefreshToken.isExpired`, `RefreshTokenRepository.findByTokenWithUser`/`rotate`, dead `updateRefreshToken` and `UserRepository.findByEmailAndRefreshToken` removed. Commit 2 (`8581749`).
 - T3 — S1, S2, S4 — inline — `RefreshTokenService` (raw out, single hash, expiry, verified rotation, no `currentUser()`), `AuthenticationService.refresh(refreshToken, userAgent, ipAddress)`, `RefreshTokenRequest`, `AuthenticationController` 401 mapping. Commit 2 (`8581749`). Risk: item 2 (refresh-token handling), item 3 (request body and the value returned as the refresh token).
 - T4 — S1-S4 — inline — RED/GREEN tests: `RefreshTokenServiceTest`, `AuthenticationControllerRefreshTest`, `JwtAuthenticationFilterTest`; `./gradlew test` 115/115. Commit 2 (`8581749`).
 - T5 — S3, S4 — inline — verification round 1 found that the new expiry branch also wrapped `filterChain.doFilter`, so a downstream `ExpiredJwtException` re-dispatched the chain (double dispatch, resolver bypassed). Parsing and chain dispatch were split, `RefreshTokenRotationRegressionTest` and `JwtAuthenticationFilterDownstreamExpiryTest` added. Commit 3 (`b9550a6`). Risk: item 3.
+- T6 — S5 — inline — rotation writes `now + 30 days` into `expired_at`, TTL declared once on `RefreshToken`. Risk: item 1 (the row's expiry is rewritten).
+- T7 — S6 — inline — nullable `refreshToken` + optional body on `/auth/refresh` (missing credential → 401) and `HttpMessageNotReadableException` → 400 in `GlobalExceptionHandler`. Risk: item 3 (malformed-body status changes for every endpoint).
+- T8 — S7 — inline — `ipAddress` trimmed and bounded to 45 characters at the controller boundary, violation → 400. Risk: item 1 (input reaching a stored column).
 
 ## Solution shape
 Commit 1 and 2 are independent review slices (filter vs. refresh flow); commit 3 is the verification fix on top of commit 1's behaviour.
@@ -54,3 +72,4 @@ L3 — User decisions (verbatim option labels): «Solo con el refresh token (rec
 L4 — Verification round 1 (independent): S1, S2, S3, S4 met; baseline RED observed; 114 tests vs 102 at baseline. Findings acted on: the expiry branch swallowed downstream `ExpiredJwtException` and re-dispatched the chain (fixed in `b9550a6`, pinned by `JwtAuthenticationFilterDownstreamExpiryTest`). Findings left as advisories, not change-caused: `POST /auth/refresh` with an empty body still answers 500 (pre-existing), rotation never extends `expiredAt` (pre-existing, out of scope per S4), a client-supplied `ipAddress` longer than 45 characters would fail at the column, and an omitted `userAgent`/`ipAddress` overwrites the stored `""`.
 L5 — Evidence recorded: `./gradlew test` green at 119 tests on the committed tree (baseline 102); 120 in the worktree, the extra one being the unrelated, untracked `GroupPersistenceModelTest`.
 L6 — Verification round 2 (delta `b9550a6`): downstream non-expiry behaviour identical to base `a63263d` (one dispatch, one resolver call, nothing swallowed); the new guard fails only on `8581749`; expired token yields the same 403 as no token on `/users/me` and now reaches `/auth/refresh`. `JwtAuthenticationFilterDownstreamFailureTest` added to pin the pre-existing downstream contract.
+L7 — User request (verbatim): «la sesión se tiene que extender al refrescar y lo del Post con body vacio y el ipAdrees me preocupa» — becomes S5, S6 and S7 with T6, T7 and T8.

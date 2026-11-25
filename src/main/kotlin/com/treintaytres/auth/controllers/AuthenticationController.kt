@@ -4,6 +4,7 @@ import com.treintaytres.auth.dtos.requests.LoginUserRequest
 import com.treintaytres.auth.dtos.requests.RefreshTokenRequest
 import com.treintaytres.auth.dtos.requests.RegisterUserRequest
 import com.treintaytres.auth.dtos.responses.AuthResponse
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.auth.exceptions.InvalidTokenException
 import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
 import com.treintaytres.auth.exceptions.TokenExpiredException
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+
+private const val MAX_IP_ADDRESS_LENGTH = 45
 
 @RequestMapping("/auth")
 @RestController
@@ -66,12 +69,20 @@ class AuthenticationController(
     }
 
     @PostMapping("/refresh")
-    fun refreshToken(@RequestBody refreshTokenRequest: RefreshTokenRequest): ResponseEntity<AuthResponse> {
+    fun refreshToken(
+        @RequestBody(required = false) refreshTokenRequest: RefreshTokenRequest?,
+    ): ResponseEntity<AuthResponse> {
+        val userAgent = refreshTokenRequest?.userAgent?.trim().orEmpty()
+        val ipAddress = refreshTokenRequest?.ipAddress?.trim().orEmpty()
+        if (ipAddress.length > MAX_IP_ADDRESS_LENGTH) {
+            throw InvalidRequestException("ipAddress must not exceed $MAX_IP_ADDRESS_LENGTH characters")
+        }
+
         return try {
             val (user, token) = authenticationService.refresh(
-                refreshTokenRequest.refreshToken,
-                refreshTokenRequest.userAgent ?: "",
-                refreshTokenRequest.ipAddress ?: "",
+                refreshTokenRequest?.refreshToken.orEmpty(),
+                userAgent,
+                ipAddress,
             )
             val jwtToken: String = jwtService.generateToken(user)
             val response = AuthResponse(

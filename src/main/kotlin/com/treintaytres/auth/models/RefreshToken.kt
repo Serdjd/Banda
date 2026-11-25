@@ -12,8 +12,8 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.SequenceGenerator
 import jakarta.persistence.Table
 import org.hibernate.annotations.ColumnDefault
+import java.time.Duration
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 @Entity
 @Table(name = "refresh_token")
@@ -39,7 +39,12 @@ class RefreshToken {
 
     @ColumnDefault("(now() + '30 day'::interval)")
     @Column(name = "expired_at", nullable = false)
-    var expiredAt: Instant = Instant.now().plus(30, ChronoUnit.DAYS)
+    var expiredAt: Instant = Instant.now().plus(TTL)
 
     fun isExpired(): Boolean = expiredAt.isBefore(Instant.now())
+
+    companion object {
+        /** Lifetime of a refresh token, renewed from scratch on every successful rotation. */
+        val TTL: Duration = Duration.ofDays(30)
+    }
 }
