@@ -40,4 +40,6 @@ class RefreshToken {
     @ColumnDefault("(now() + '30 day'::interval)")
     @Column(name = "expired_at", nullable = false)
     var expiredAt: Instant = Instant.now().plus(30, ChronoUnit.DAYS)
+
+    fun isExpired(): Boolean = expiredAt.isBefore(Instant.now())
 }

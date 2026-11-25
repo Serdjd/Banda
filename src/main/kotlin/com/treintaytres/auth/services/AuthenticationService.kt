@@ -85,13 +85,13 @@ class AuthenticationService(
     }
 
     fun refresh(
-        mail: String,
-        currentRefreshToken: String
+        currentRefreshToken: String,
+        userAgent: String,
+        ipAddress: String,
     ): Pair<User, String> {
-        val currentUser = userRepository.findByEmailAndRefreshToken(mail, currentRefreshToken)
-        ?: throw Exception()
+        if (currentRefreshToken.isBlank()) throw com.treintaytres.auth.exceptions.InvalidTokenException()
 
-        return Pair(currentUser, refreshTokenService.refresh(currentRefreshToken))
+        return refreshTokenService.refresh(currentRefreshToken, userAgent, ipAddress)
     }
 
 }

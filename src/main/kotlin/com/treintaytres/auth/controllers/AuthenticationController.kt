@@ -67,19 +67,25 @@ class AuthenticationController(
 
     @PostMapping("/refresh")
     fun refreshToken(@RequestBody refreshTokenRequest: RefreshTokenRequest): ResponseEntity<AuthResponse> {
-        val mail = jwtService.extractAllClaims(refreshTokenRequest.token).subject
-        val (user, token) = authenticationService.refresh(
-            mail,
-            refreshTokenRequest.refreshToken
-        )
-        val jwtToken: String = jwtService.generateToken(user)
-        val response = AuthResponse(
-            jwtToken,
-            jwtService.expirationTime(),
-            token
-        )
+        return try {
+            val (user, token) = authenticationService.refresh(
+                refreshTokenRequest.refreshToken,
+                refreshTokenRequest.userAgent ?: "",
+                refreshTokenRequest.ipAddress ?: "",
+            )
+            val jwtToken: String = jwtService.generateToken(user)
+            val response = AuthResponse(
+                jwtToken,
+                jwtService.expirationTime(),
+                token
+            )
 
-        return ResponseEntity(response, HttpStatus.OK)
+            ResponseEntity(response, HttpStatus.OK)
+        } catch (_: InvalidTokenException) {
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        } catch (_: TokenExpiredException) {
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        }
     }
 
 }
