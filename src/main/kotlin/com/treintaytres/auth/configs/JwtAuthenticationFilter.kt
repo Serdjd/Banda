@@ -1,6 +1,7 @@
 package com.treintaytres.auth.configs
 
 import com.treintaytres.auth.services.JwtService
+import io.jsonwebtoken.ExpiredJwtException
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -51,6 +52,11 @@ class JwtAuthenticationFilter(
                 }
             }
 
+            filterChain.doFilter(request, response)
+        } catch (e: ExpiredJwtException) {
+            // An expired access token is the same as no access token at all:
+            // refresh it, and let authorization rules reject protected paths.
+            SecurityContextHolder.clearContext()
             filterChain.doFilter(request, response)
         } catch (e: Exception) {
             handlerExceptionResolver.resolveException(request, response, null, e)

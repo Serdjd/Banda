@@ -1,0 +1,49 @@
+# Refresh token rotation — identity without the security context
+Branch: `fix/refresh-token-rotation`. Delivery: `ask-on-risk`. Test runner: `./gradlew test` (toolchain Java 26; local JDK is 21 — mocks only, no Spring context, no database).
+
+Objective: `POST /auth/refresh` must rotate the refresh token from the refresh token alone, without touching `SecurityContextHolder`, without double-hashing, and without silently returning a token that was never persisted.
+
+## Specs
+
+### S1 — Reported failure
+User report, verbatim: «hay un problema en el refresh token, cuando llamo al endpoint con el token caducado, no es capaz de encontrar al current user y la función de extensión (currentUser) da un error class java.lang.String cannot be cast to class com.treintaytres.user.models.User».
+Acceptance: `RefreshTokenService` and the refresh path no longer call `currentUser()`, so an anonymous principal (`String "anonymousUser"`) can never reach a `principal as User` cast.
+Checks: the refresh path never reads `SecurityContextHolder`; a refresh call with an anonymous `SecurityContext` succeeds.
+
+### S2 — Identity comes from the refresh token only
+User decision, verbatim (option label + description): «Solo con el refresh token (recomendado) — El body queda { refreshToken } (o se ignora `token`). Se hashea lo recibido y se busca la fila + user en la DB. Es el patrón estándar: el access token vencido deja de importar y el CCE desaparece por diseño.» Preview, verbatim:
+```
+POST /auth/refresh
+{ "refreshToken": "<raw>" }
+
+→ hash(refreshToken) → SELECT user JOIN refresh_token
+→ valida expiredAt → rota token → nuevo access + nuevo refresh
+```
+Acceptance: `RefreshTokenRequest` requires only `refreshToken` (`userAgent` and `ipAddress` optional, carried into the rotated row); `token` is no longer read. The user is resolved by `hash(refreshToken)` against `refresh_token.token`, joined to its `User`. An unknown token returns `401`, an expired token returns `401`.
+Checks: request body without `token` returns `200` with a new access token and a new raw refresh token; unknown and expired refresh tokens return `401` and leave the stored row untouched.
+
+### S3 — An expired access token must not abort the request
+Climate of the report: «cuando llamo al endpoint con el token caducado».
+Acceptance: `JwtAuthenticationFilter` continues the chain unauthenticated when the bearer token is expired (`ExpiredJwtException`), exactly as it already does when the header is absent. Protected paths keep rejecting the request through `anyRequest().authenticated()`; no protected resource becomes reachable with an expired token.
+Checks: filter unit test asserts `filterChain.doFilter` runs and the context is cleared for an expired token, and that a non-expiry parsing error still goes to the exception resolver.
+
+### S4 — Token format and rotation correctness
+User decision, verbatim: «Flujo completo + tests (recomendado) — CCE, expiración del refresh token, hash crudo vs. hash guardado, rotación con verificación del UPDATE, y tests RED/GREEN del endpoint.»
+Acceptance:
+- `RefreshTokenService.createToken` stores `SHA-256(raw)` and returns **raw** to the client.
+- `refresh` hashes the incoming raw value once and matches the stored hash; it never compares raw against stored hash and never hashes twice.
+- `RefreshToken.expiredAt` is enforced before rotation.
+- Rotation is scoped to the matched row (`id` + current hash) and its updated-row count is checked; `0` rows means the presented token is rejected, never a fresh token handed out.
+Checks: RED/GREEN unit tests for `createToken` (stored hash ≠ returned value), `refresh` (rotated `newToken` = hash of the returned raw value; unknown, expired and non-updating rotations throw).
+Out of scope: multi-device token families, revocation lists, reuse detection, `RefreshToken` schema changes (columns already exist; `ddl-auto: validate` stays satisfied), and `userAgent`/`ipAddress` capture at login/signup (still `""`).
+
+## Tasks
+- T1 — S3, S4 — inline — `JwtAuthenticationFilter` tolerates `ExpiredJwtException` + filter unit test. Commit 1.
+- T2 — S2, S4 — inline — `RefreshToken.isExpired`, `RefreshTokenRepository.findByTokenWithUser`/`rotate`, dead `updateRefreshToken` and `UserRepository.findByEmailAndRefreshToken` removed. Commit 2.
+- T3 — S1, S2, S4 — inline — `RefreshTokenService` (raw out, single hash, expiry, verified rotation, no `currentUser()`), `AuthenticationService.refresh(refreshToken, userAgent, ipAddress)`, `RefreshTokenRequest`, `AuthenticationController` 401 mapping. Commit 2.
+- T4 — S1-S4 — inline — RED/GREEN tests: `RefreshTokenServiceTest`, `AuthenticationControllerRefreshTest`, `JwtAuthenticationFilterTest`; `./gradlew test`. Commit 2.
+
+## Log
+L1 — User request (verbatim): «hay un problema en el refresh token, cuando llamo al endpoint con el token caducado, no es capaz de encontrar al current user y la función de extensión (currentUser) da un error class java.lang.String cannot be cast to class com.treintaytres.user.models.User»
+L2 — Exploration evidence: `/auth/**` is `permitAll` (`SecurityConfiguration.kt:31-33`), so `AnonymousAuthenticationFilter` installs a `String` principal; `RefreshTokenService.refresh` calls `currentUser()` only to build the `UPDATE` predicate (`RefreshTokenService.kt:52`, cast at `Extensions.kt:6`). Independent defects found: `createToken` returns the stored hash (`:37-42`), `findByEmailAndRefreshToken` compares the stored hash to the raw client value (`UserRepository.kt:14-15`), `refresh` hashes the incoming value a second time and ignores the update count (`:49-54`), `RefreshToken.expiredAt` is never read, and `JwtAuthenticationFilter` aborts the chain on `ExpiredJwtException` (`:42,55`).
+L3 — User decisions (verbatim option labels): «Solo con el refresh token (recomendado)» and «Flujo completo + tests (recomendado)».
