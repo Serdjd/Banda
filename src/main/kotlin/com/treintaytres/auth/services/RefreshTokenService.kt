@@ -1,11 +1,12 @@
 package com.treintaytres.auth.services
 
+import com.treintaytres.auth.exceptions.InvalidTokenException
+import com.treintaytres.auth.exceptions.TokenExpiredException
 import com.treintaytres.auth.models.RefreshToken
 import com.treintaytres.auth.repositories.RefreshTokenRepository
-import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.user.models.User
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import java.time.Instant
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -25,13 +26,17 @@ class RefreshTokenService(
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
+    /**
+     * Persists the hash of a fresh token and returns the raw value: only the client holds it,
+     * and the database never stores a usable token.
+     */
     fun createToken(
         user: User,
         userAgent: String,
         ipAddress: String,
     ): String {
         val refreshToken = buildToken()
-        val token = refreshTokenRepository.save(
+        refreshTokenRepository.save(
             RefreshToken().apply {
                 this.user = user
                 this.token = hashToken(refreshToken)
@@ -39,18 +44,36 @@ class RefreshTokenService(
                 this.ipAddress = ipAddress
             }
         )
-        return token.token
+        return refreshToken
     }
 
+    /**
+     * Resolves the user from the refresh token itself, so the caller never depends on an
+     * authenticated principal, and rotates it. The returned raw token is the one whose hash
+     * was just persisted.
+     */
     fun refresh(
-        currentToken: String
-    ): String {
+        currentToken: String,
+        userAgent: String,
+        ipAddress: String,
+    ): Pair<User, String> {
+        val storedToken = refreshTokenRepository.findByTokenWithUser(hashToken(currentToken))
+            ?: throw InvalidTokenException()
+        if (storedToken.isExpired()) throw TokenExpiredException()
+        val user = storedToken.user ?: throw InvalidTokenException()
+        val tokenId = storedToken.id ?: throw InvalidTokenException()
+
         val newToken = buildToken()
-        val token = refreshTokenRepository.updateRefreshToken(
-            hashToken(currentToken),
-            hashToken(newToken),
-            currentUser()
+        val rotatedRows = refreshTokenRepository.rotate(
+            id = tokenId,
+            currentToken = storedToken.token,
+            newToken = hashToken(newToken),
+            userAgent = userAgent.ifBlank { storedToken.userAgent },
+            ipAddress = ipAddress.ifBlank { storedToken.ipAddress },
+            expiredAt = Instant.now().plus(RefreshToken.TTL),
         )
-        return newToken
+        if (rotatedRows != 1L) throw InvalidTokenException()
+
+        return Pair(user, newToken)
     }
 }

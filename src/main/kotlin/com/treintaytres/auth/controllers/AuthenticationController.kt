@@ -4,14 +4,17 @@ import com.treintaytres.auth.dtos.requests.LoginUserRequest
 import com.treintaytres.auth.dtos.requests.RefreshTokenRequest
 import com.treintaytres.auth.dtos.requests.RegisterUserRequest
 import com.treintaytres.auth.dtos.responses.AuthResponse
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.auth.exceptions.InvalidTokenException
 import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
 import com.treintaytres.auth.exceptions.TokenExpiredException
-import com.treintaytres.user.models.User
+import com.treintaytres.auth.models.RefreshToken
 import com.treintaytres.auth.services.AuthenticationService
 import com.treintaytres.auth.services.JwtService
 import com.treintaytres.auth.services.TokenService
+import com.treintaytres.user.models.User
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -65,21 +68,37 @@ class AuthenticationController(
         return ResponseEntity(authResponse, HttpStatus.OK)
     }
 
-    @PostMapping("/refresh")
-    fun refreshToken(@RequestBody refreshTokenRequest: RefreshTokenRequest): ResponseEntity<AuthResponse> {
-        val mail = jwtService.extractAllClaims(refreshTokenRequest.token).subject
-        val (user, token) = authenticationService.refresh(
-            mail,
-            refreshTokenRequest.refreshToken
-        )
-        val jwtToken: String = jwtService.generateToken(user)
-        val response = AuthResponse(
-            jwtToken,
-            jwtService.expirationTime(),
-            token
-        )
+    @PostMapping("/refresh", produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun refreshToken(
+        @RequestBody(required = false) refreshTokenRequest: RefreshTokenRequest?,
+    ): ResponseEntity<AuthResponse> {
+        val userAgent = refreshTokenRequest?.userAgent?.trim().orEmpty()
+        val ipAddress = refreshTokenRequest?.ipAddress?.trim().orEmpty()
+        if (ipAddress.length > RefreshToken.IP_ADDRESS_MAX_LENGTH) {
+            throw InvalidRequestException(
+                "ipAddress must not exceed ${RefreshToken.IP_ADDRESS_MAX_LENGTH} characters"
+            )
+        }
 
-        return ResponseEntity(response, HttpStatus.OK)
+        return try {
+            val (user, token) = authenticationService.refresh(
+                refreshTokenRequest?.refreshToken.orEmpty(),
+                userAgent,
+                ipAddress,
+            )
+            val jwtToken: String = jwtService.generateToken(user)
+            val response = AuthResponse(
+                jwtToken,
+                jwtService.expirationTime(),
+                token
+            )
+
+            ResponseEntity(response, HttpStatus.OK)
+        } catch (_: InvalidTokenException) {
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        } catch (_: TokenExpiredException) {
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        }
     }
 
 }
