@@ -14,6 +14,7 @@ import com.treintaytres.auth.services.JwtService
 import com.treintaytres.auth.services.TokenService
 import com.treintaytres.user.models.User
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -67,7 +68,7 @@ class AuthenticationController(
         return ResponseEntity(authResponse, HttpStatus.OK)
     }
 
-    @PostMapping("/refresh")
+    @PostMapping("/refresh", produces = [MediaType.APPLICATION_JSON_VALUE])
     fun refreshToken(
         @RequestBody(required = false) refreshTokenRequest: RefreshTokenRequest?,
     ): ResponseEntity<AuthResponse> {
