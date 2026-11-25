@@ -8,11 +8,11 @@ import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.auth.exceptions.InvalidTokenException
 import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
 import com.treintaytres.auth.exceptions.TokenExpiredException
-import com.treintaytres.user.models.User
 import com.treintaytres.auth.models.RefreshToken
 import com.treintaytres.auth.services.AuthenticationService
 import com.treintaytres.auth.services.JwtService
 import com.treintaytres.auth.services.TokenService
+import com.treintaytres.user.models.User
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping

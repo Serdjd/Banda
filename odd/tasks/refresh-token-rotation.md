@@ -44,8 +44,8 @@ Checks: rotation passes `now + 30 days` (within a few seconds of it) to the UPDA
 
 ### S6 — A bad request body answers 4xx, never 500
 User request, verbatim: «lo del Post con body vacio ... me preocupa».
-Acceptance: client input answers a 4xx, never `500`: an unreadable body answers `400`, a body sent with an unsupported content type answers `415`. On `POST /auth/refresh`, an empty body, `{}` or a blank `refreshToken` answers `401` (the request is understood, the credential is missing or invalid), and a malformed JSON body answers `400`.
-Checks: `POST /auth/refresh` with no body, `{}` and a blank token all answer 401; a broken JSON body answers 400 and an unsupported content type answers 415, both through `GlobalExceptionHandler`.
+Acceptance: client input answers a 4xx, never `500`: an unreadable body answers `400`, a body sent with an unsupported content type answers `415`. An empty or unreadable body on `/auth/login` or `/auth/signup` answers `400`. On `POST /auth/refresh`, an empty body, `{}` or a blank `refreshToken` answers `401` (the request is understood, the credential is missing or invalid), and a malformed JSON body answers `400`.
+Checks: `POST /auth/refresh` with no body, `{}` and a blank token all answer 401; a broken JSON body answers 400 and an unsupported content type answers 415, both through `GlobalExceptionHandler`; an empty body on login answers 400.
 
 ### S7 — Client-supplied metadata is validated before it reaches a column
 User request, verbatim: «el ipAdrees me preocupa».

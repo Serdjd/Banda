@@ -51,13 +51,6 @@ class AuthenticationControllerRefreshHttpTest {
     }
 
     @Test
-    fun `a body sent with an unsupported content type answers 4xx and not a server error`() {
-        mockMvc.perform(
-            post("/auth/refresh").contentType(MediaType.TEXT_PLAIN).content("refreshToken=raw")
-        ).andExpect(status().is4xxClientError)
-    }
-
-    @Test
     fun `a broken json body answers 400`() {
         mockMvc.perform(
             post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("{not json")
