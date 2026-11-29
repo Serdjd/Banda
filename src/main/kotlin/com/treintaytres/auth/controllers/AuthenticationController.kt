@@ -13,6 +13,7 @@ import com.treintaytres.auth.services.AuthenticationService
 import com.treintaytres.auth.services.JwtService
 import com.treintaytres.auth.services.TokenService
 import com.treintaytres.user.models.User
+import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -24,6 +25,7 @@ import java.util.UUID
 
 @RequestMapping("/auth")
 @RestController
+@SecurityRequirements
 class AuthenticationController(
     private val jwtService: JwtService,
     private val authenticationService: AuthenticationService,
