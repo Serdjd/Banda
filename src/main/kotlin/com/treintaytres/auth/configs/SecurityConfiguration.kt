@@ -30,7 +30,7 @@ class SecurityConfiguration(
                     .permitAll()
                     // The generated API description is public: it documents the contract and
                     // carries no data of its own.
-                    .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                    .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html")
                     .permitAll()
                     .anyRequest()
                     .authenticated()
