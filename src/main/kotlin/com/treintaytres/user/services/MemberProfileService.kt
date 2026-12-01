@@ -1,10 +1,13 @@
 package com.treintaytres.user.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.rehearsal.models.Attendance
 import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.user.dtos.MemberAttendanceYearResponse
+import com.treintaytres.user.dtos.MemberProfileInstrumentResponse
 import com.treintaytres.user.dtos.MemberProfileResponse
+import com.treintaytres.user.models.Person
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.repositories.MemberAttendanceRepository
 import jakarta.persistence.EntityNotFoundException
@@ -65,9 +68,69 @@ class MemberProfileService(
             fullName = person.fullName,
             photoUrl = person.photoUrl,
             section = person.group.name,
-            playedInstruments = person.playedInstrumentTypes.map { it.name }.sorted(),
+            playedInstruments = instrumentsOf(person),
             attendance = statisticsOf(person.id),
         )
+    }
+
+    /**
+     * Names the caller's own primary instrument, or clears it with `null` (S10).
+     *
+     * The check the column cannot make lives here: the column stores one instrument id, but
+     * "one of the instruments this member plays" is a pair that only the join table knows, so
+     * an instrument the member does not play is refused as a client error instead of being
+     * stored and left for the profile to flag something it does not list. An instrument id
+     * that does not exist at all is refused the same way: from the member's side it is simply
+     * not one of theirs, and answering 404 would confirm whether the id exists in the
+     * catalogue.
+     *
+     * `null` is always allowed. "No primary" is an answer, and the column's NULL is the only
+     * thing that says it; `V5` seeds a primary for the members who already played an
+     * instrument, but it does not make one mandatory.
+     *
+     * Nothing is assigned before the check passes, so a refused request leaves the stored value
+     * exactly as it was. The answer is the profile the caller now has, in the same shape the
+     * read routes use, so the client never has to guess what was stored.
+     */
+    @Transactional
+    fun setOwnPrimaryInstrument(playedInstrumentTypeId: Long?): MemberProfileResponse {
+        val personId = currentUser().personOrNull()?.id
+            ?: throw EntityNotFoundException(
+                "The authenticated user has no member profile, so there is no primary instrument to set"
+            )
+
+        val person = personRepository.findById(personId)
+            .orElseThrow { EntityNotFoundException("Member with id $personId not found") }
+
+        person.primaryPlayedInstrumentType = playedInstrumentTypeId?.let { instrumentId ->
+            person.playedInstrumentTypes.firstOrNull { it.id == instrumentId }
+                ?: throw InvalidRequestException(
+                    "Instrument $instrumentId is not one of the instruments the member plays, " +
+                        "so it cannot be their primary instrument"
+                )
+        }
+
+        personRepository.saveAndFlush(person)
+
+        return profileOf(person.id)
+    }
+
+    /**
+     * The instruments the member plays, each with the flag the client renders (S10).
+     *
+     * Sorted by name and not by primary, so the list does not reorder itself when the member
+     * changes their primary. The flag is computed by comparing with the one instrument the
+     * column names, so "exactly one primary" follows from the column being scalar rather than
+     * from anything counted here. A primary the member no longer plays is not listed, because
+     * this list is what the member plays: this route cannot create that pair, and a row that
+     * already holds one flags nothing rather than flagging an instrument that is not there.
+     */
+    private fun instrumentsOf(person: Person): List<MemberProfileInstrumentResponse> {
+        val primaryId = person.primaryPlayedInstrumentType?.id
+
+        return person.playedInstrumentTypes
+            .map { MemberProfileInstrumentResponse(id = it.id, name = it.name, primary = it.id == primaryId) }
+            .sortedBy { it.name }
     }
 
     /**

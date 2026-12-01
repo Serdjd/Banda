@@ -76,7 +76,15 @@ class PersonService (
         person.federated = request.federated
         person.group = group
         person.tags = tags.toMutableSet()
+        val playedTypeIds = playedTypes.map { it.id }.toSet()
         person.playedInstrumentTypes = playedTypes.toMutableSet()
+        // The primary instrument lives in its own column (S10), so replacing the played set
+        // cannot keep it honest on its own: without this, removing the instrument that is the
+        // member's primary would leave a primary they no longer play.
+        val primaryId = person.primaryPlayedInstrumentType?.id
+        if (primaryId != null && primaryId !in playedTypeIds) {
+            person.primaryPlayedInstrumentType = null
+        }
         return toResponse(personRepository.save(person))
     }
 

@@ -45,6 +45,19 @@ class Person {
     @Column(name = "photo_url", length = Integer.MAX_VALUE)
     var photoUrl: String? = null
 
+    /**
+     * The member's primary instrument, or NULL when the member has not named one.
+     *
+     * A nullable foreign key on `person` is what makes "at most one primary" true by
+     * construction: there is no flag on the join table to keep in sync and no partial unique
+     * index to break. What the column cannot say is that the instrument is one this member
+     * plays, because that pair lives in [playedInstrumentTypes]; the service enforces it on
+     * write, and `V5`'s guard enforces it for the backfill.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "primary_played_instrument_type_id")
+    var primaryPlayedInstrumentType: PlayedInstrumentType? = null
+
     @OneToOne(mappedBy = "person")
     var user: User? = null
 

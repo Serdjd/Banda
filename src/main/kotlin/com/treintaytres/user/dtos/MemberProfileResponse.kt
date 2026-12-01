@@ -9,9 +9,13 @@ package com.treintaytres.user.dtos
  * - `photoUrl` is `person.photo_url` verbatim, and `null` when the member has no photo.
  *   There is no placeholder: "no photo" is not an image.
  * - `section` is a single name, because a person belongs to exactly one group.
- * - `playedInstruments` is unranked and sorted by name only so the response is stable.
- *   There is no primary instrument: that flag is deferred together with S10, and guessing
- *   one (or marking the first) would be inventing a decision nobody has taken.
+ * - `playedInstruments` carries one entry per instrument the member plays, sorted by name only
+ *   so the response is stable, and each entry is `{id, name, primary}` (S10). The id is what
+ *   the client sends back to `PUT /members/me/primary-instrument`, and `primary` is read from
+ *   `person.primary_played_instrument_type_id`: at most one entry can be flagged, because the
+ *   column holds at most one instrument. When the member has a primary instrument they no
+ *   longer play, it is not listed here — the profile lists what the member plays, and the
+ *   service already refuses keeping such a pair.
  * - `attendance` holds one entry per year in which the member was convoked at least once,
  *   newest year first. A year with no convocation is absent rather than reported as zero.
  */
@@ -20,9 +24,30 @@ data class MemberProfileResponse(
     val fullName: String,
     val photoUrl: String?,
     val section: String,
-    val playedInstruments: List<String>,
+    val playedInstruments: List<MemberProfileInstrumentResponse>,
     val attendance: List<MemberAttendanceYearResponse>,
 )
+
+/**
+ * One instrument a member plays, as the profile reports it (S10).
+ *
+ * `primary` is a rendering of `person.primary_played_instrument_type_id`, not a separate
+ * fact: it is `true` for exactly the instrument that column names.
+ */
+data class MemberProfileInstrumentResponse(
+    val id: Long,
+    val name: String,
+    val primary: Boolean,
+)
+
+/**
+ * The body of `PUT /members/me/primary-instrument` (S10).
+ *
+ * `playedInstrumentTypeId` is nullable on purpose: `null` clears the member's primary
+ * instrument, and a body of `{}` means the same thing, because "no primary" is a legitimate
+ * answer and not the absence of a request.
+ */
+data class PrimaryInstrumentRequest(val playedInstrumentTypeId: Long? = null)
 
 /**
  * One year of a member's attendance.
