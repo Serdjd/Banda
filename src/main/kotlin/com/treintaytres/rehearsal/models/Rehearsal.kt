@@ -2,6 +2,7 @@ package com.treintaytres.rehearsal.models
 
 import com.treintaytres.shared.types.EnumBdType
 import com.treintaytres.shared.types.PgPointUserType
+import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.User
 import jakarta.persistence.*
 import org.hibernate.annotations.ColumnDefault
@@ -47,6 +48,22 @@ class Rehearsal {
 
     @Column(name = "final_duration")
     var finalDuration: LocalTime? = null
+
+    /**
+     * The sections this rehearsal was convoked over.
+     *
+     * Unidirectional on purpose: `ensayo_group` records what was chosen when the rehearsal was
+     * created, and `Group` must not carry a back-reference to every rehearsal it was invited
+     * to. A rehearsal that predates the table keeps this empty; the convocation is written at
+     * creation and never derived from the invited people.
+     */
+    @ManyToMany
+    @JoinTable(
+        name = "ensayo_group",
+        joinColumns = [JoinColumn(name = "ensayo_id")],
+        inverseJoinColumns = [JoinColumn(name = "group_id")]
+    )
+    var groups: MutableSet<Group> = mutableSetOf()
 
     @OneToMany(
         mappedBy = "rehearsal",

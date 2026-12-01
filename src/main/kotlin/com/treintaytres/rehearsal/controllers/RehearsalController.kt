@@ -35,7 +35,7 @@ class RehearsalController(
         @RequestBody personIds: Set<Long>
     ): ResponseEntity<String> {
         rehearsalService.addPersons(id, personIds)
-        return ResponseEntity.ok("Persons added successfully")
+        return ResponseEntity.ok("Users added successfully")
     }
 
     @PutMapping("/remove/{id}")
@@ -45,7 +45,7 @@ class RehearsalController(
         @RequestBody personIds: Set<Long>
     ): ResponseEntity<String> {
         rehearsalService.removePersons(id, personIds)
-        return ResponseEntity.ok("Persons removed successfully")
+        return ResponseEntity.ok("Users removed successfully")
     }
 
     @DeleteMapping("/{id}")

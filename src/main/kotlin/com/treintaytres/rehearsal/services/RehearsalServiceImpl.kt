@@ -12,6 +12,9 @@ import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
 import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.shared.service.MailService
+import com.treintaytres.user.models.Group
+import com.treintaytres.user.models.Person
+import com.treintaytres.user.repositories.GroupRepository
 import jakarta.persistence.EntityNotFoundException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +27,7 @@ class RehearsalServiceImpl(
     private val rehearsalRepository: RehearsalRepository,
     private val personRehearsalRepository: PersonRehearsalRepository,
     private val personRepository: PersonRepository,
+    private val groupRepository: GroupRepository,
     private val mailService: MailService,
 ) : RehearsalService {
 
@@ -43,6 +47,8 @@ class RehearsalServiceImpl(
 
         val user = currentUser()
 
+        val sections = convokedGroups(rehearsalRequestDto.groupIds)
+
         val rehearsal =  rehearsalRepository.save<Rehearsal>(
             Rehearsal().apply {
                 title = rehearsalRequestDto.title
@@ -51,17 +57,19 @@ class RehearsalServiceImpl(
                 initialDuration = rehearsalRequestDto.duration
                 location = rehearsalRequestDto.location
                 createdBy = user
+                this.groups = sections.toMutableSet()
             }
         )
 
-        // The invited ids are person ids: attendance is recorded per member, not per login.
+        // Convocation is by section: every person of the chosen sections is invited, and the
+        // invited ids are person ids, because attendance is recorded per member, not per login.
         val attendances = personRehearsalRepository.saveAll(
-            rehearsalRequestDto.musicianIds.map { memberId ->
+            membersOf(sections).map { member ->
                 PersonRehearsal().apply {
-                    this.person = personRepository.getReferenceById(memberId)
+                    this.person = member
                     this.rehearsal = rehearsal
                     id = PersonRehearsalId().apply {
-                        personId = memberId
+                        personId = member.id
                         rehearsalId = rehearsal.id
                     }
                 }
@@ -101,7 +109,9 @@ class RehearsalServiceImpl(
     }
 
     override fun list(): List<PersonRehearsalResponseDto> {
-        val personId = currentUser().personOrNull()?.id ?: throw EntityNotFoundException()
+        // A login without a person has no attendance to read; that account state is valid and
+        // answers an empty list instead of failing the whole listing.
+        val personId = currentUser().personOrNull()?.id ?: return emptyList()
         return personRehearsalRepository.findRehearsalsByPersonId(personId)
     }
 
@@ -142,4 +152,37 @@ class RehearsalServiceImpl(
 
         personRehearsalRepository.deleteAllByIdInBatch(ids)
     }
+
+    /**
+     * Resolves the sections the caller named.
+     *
+     * An id that matches nothing aborts the creation. Convoking fewer sections than the caller
+     * asked for would invite the wrong people and say nothing about it.
+     */
+    private fun convokedGroups(groupIds: List<Long>): List<Group> {
+        val requested = groupIds.distinct()
+        val groups = groupRepository.findAllById(requested)
+
+        if (groups.size != requested.size) {
+            val missing = requested - groups.map { it.id }.toSet()
+            val label = if (missing.size == 1) "id" else "ids"
+            throw EntityNotFoundException("Group with $label ${missing.sorted().joinToString(", ")} not found")
+        }
+
+        return groups
+    }
+
+    /**
+     * Union of the chosen sections, de-duplicated by person id.
+     *
+     * `person.group_id` is a single section, so two sections cannot overlap today. The
+     * de-duplication keeps the contract from resting on that accident: `person_ensayo` is keyed
+     * by (person, rehearsal), and a person shared by two convoked sections must still be invited
+     * once.
+     */
+    private fun membersOf(groups: Collection<Group>): Collection<Person> =
+        groups.asSequence()
+            .flatMap { it.people.asSequence() }
+            .associateBy { it.id }
+            .values
 }
