@@ -1,17 +1,17 @@
 package com.treintaytres.rehearsal.services
 
+import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
+import com.treintaytres.rehearsal.dtos.responses.PersonRehearsalResponseDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
-import com.treintaytres.rehearsal.dtos.responses.RehearsalUserResponse
-import com.treintaytres.rehearsal.dtos.responses.UserRehearsalResponseDto
+import com.treintaytres.rehearsal.models.PersonRehearsal
+import com.treintaytres.rehearsal.models.PersonRehearsalId
 import com.treintaytres.rehearsal.models.Rehearsal
-import com.treintaytres.rehearsal.models.UserRehearsal
-import com.treintaytres.rehearsal.models.UserRehearsalId
+import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
-import com.treintaytres.rehearsal.repository.UserRehearsalRepository
 import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.shared.service.MailService
-import com.treintaytres.user.repositories.UserRepository
 import jakarta.persistence.EntityNotFoundException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class RehearsalServiceImpl(
     private val rehearsalRepository: RehearsalRepository,
-    private val userRehearsalRepository: UserRehearsalRepository,
-    private val userRepository: UserRepository,
+    private val personRehearsalRepository: PersonRehearsalRepository,
+    private val personRepository: PersonRepository,
     private val mailService: MailService,
 ) : RehearsalService {
 
@@ -54,21 +54,25 @@ class RehearsalServiceImpl(
             }
         )
 
-        val userRehearsal = userRehearsalRepository.saveAll(
-            rehearsalRequestDto.musicianIds.map {
-                UserRehearsal().apply {
-                    this.user = userRepository.getReferenceById(it)
+        // The invited ids are person ids: attendance is recorded per member, not per login.
+        val attendances = personRehearsalRepository.saveAll(
+            rehearsalRequestDto.musicianIds.map { memberId ->
+                PersonRehearsal().apply {
+                    this.person = personRepository.getReferenceById(memberId)
                     this.rehearsal = rehearsal
-                    id = UserRehearsalId().apply {
-                        userId = it
+                    id = PersonRehearsalId().apply {
+                        personId = memberId
                         rehearsalId = rehearsal.id
                     }
                 }
             }
         )
 
+        // A person without a login has nobody to notify, so those members are skipped.
+        val emails = attendances.mapNotNull { it.person.user?.email }
+
         CoroutineScope(Dispatchers.Default).launch {
-            mailService.massiveSend(userRehearsal.map { it.user.email!! }, "", "")
+            mailService.massiveSend(emails, "", "")
         }
 
         return RehearsalResponseDto(
@@ -79,10 +83,10 @@ class RehearsalServiceImpl(
             duration = rehearsal.initialDuration,
             location = rehearsal.location,
             state = rehearsal.state,
-            musicians = userRehearsal.map {
-                RehearsalResponseDto.User(
-                    id = it.user.id!!,
-                    name = it.user.name,
+            musicians = attendances.map {
+                RehearsalResponseDto.Member(
+                    id = it.person.id,
+                    name = it.person.fullName,
                     attendance = it.attendance
                 )
             },
@@ -96,44 +100,46 @@ class RehearsalServiceImpl(
         rehearsalRepository.deleteById(id)
     }
 
-    override fun list(): List<UserRehearsalResponseDto> {
-        val userId = currentUser().id ?: throw EntityNotFoundException()
-        return userRehearsalRepository.findRehearsalsByUserId(userId)
+    override fun list(): List<PersonRehearsalResponseDto> {
+        val personId = currentUser().personOrNull()?.id ?: throw EntityNotFoundException()
+        return personRehearsalRepository.findRehearsalsByPersonId(personId)
     }
 
-    override fun listUsers(id: Long): List<RehearsalUserResponse> {
-        return userRehearsalRepository.findUsersByRehearsalId(id)
+    override fun listPersons(id: Long): List<RehearsalPersonResponse> {
+        return personRehearsalRepository.findPersonsByRehearsalId(id)
     }
 
-    override fun listExcludedUsers(id: Long): List<RehearsalUserResponse> {
-        return userRehearsalRepository.findExcludedUsersByRehearsalId(id)
+    override fun listExcludedPersons(id: Long): List<RehearsalPersonResponse> {
+        return personRehearsalRepository.findExcludedPersonsByRehearsalId(id)
     }
 
-    override fun addUsers(id: Long, users: Set<Long>) {
+    override fun addPersons(id: Long, personIds: Set<Long>) {
         val rehearsal = rehearsalRepository.findById(id).orElseThrow { EntityNotFoundException() }
 
-        val usersRehearsal = users.map { id ->
-            UserRehearsal().apply {
-                this.id = UserRehearsalId().apply {
-                    this.userId = id
-                    this.rehearsalId = rehearsal.id
+        val attendances = personIds.map { memberId ->
+            PersonRehearsal().apply {
+                this.person = personRepository.getReferenceById(memberId)
+                this.rehearsal = rehearsal
+                this.id = PersonRehearsalId().apply {
+                    personId = memberId
+                    rehearsalId = rehearsal.id
                 }
             }
         }
 
-        userRehearsalRepository.saveAll(usersRehearsal)
+        personRehearsalRepository.saveAll(attendances)
     }
 
-    override fun removeUsers(id: Long, users: Set<Long>) {
+    override fun removePersons(id: Long, personIds: Set<Long>) {
         val rehearsal = rehearsalRepository.findById(id).orElseThrow { EntityNotFoundException() }
 
-        val usersRehearsal = users.map { id ->
-            UserRehearsalId().apply {
-                this.userId = id
-                this.rehearsalId = rehearsal.id
+        val ids = personIds.map { memberId ->
+            PersonRehearsalId().apply {
+                personId = memberId
+                rehearsalId = rehearsal.id
             }
         }.asIterable()
 
-        userRehearsalRepository.deleteAllByIdInBatch(usersRehearsal)
+        personRehearsalRepository.deleteAllByIdInBatch(ids)
     }
 }

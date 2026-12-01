@@ -1,9 +1,9 @@
 package com.treintaytres.rehearsal.services
 
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
+import com.treintaytres.rehearsal.dtos.responses.PersonRehearsalResponseDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
-import com.treintaytres.rehearsal.dtos.responses.RehearsalUserResponse
-import com.treintaytres.rehearsal.dtos.responses.UserRehearsalResponseDto
 
 interface RehearsalService {
 
@@ -11,14 +11,14 @@ interface RehearsalService {
 
     fun delete(id: Long)
 
-    fun list(): List<UserRehearsalResponseDto>
+    fun list(): List<PersonRehearsalResponseDto>
 
-    fun listUsers(id: Long): List<RehearsalUserResponse>
+    fun listPersons(id: Long): List<RehearsalPersonResponse>
 
-    fun listExcludedUsers(id: Long): List<RehearsalUserResponse>
+    fun listExcludedPersons(id: Long): List<RehearsalPersonResponse>
 
-    fun addUsers(id: Long, users: Set<Long>)
+    fun addPersons(id: Long, personIds: Set<Long>)
 
-    fun removeUsers(id: Long, users: Set<Long>)
+    fun removePersons(id: Long, personIds: Set<Long>)
 
 }

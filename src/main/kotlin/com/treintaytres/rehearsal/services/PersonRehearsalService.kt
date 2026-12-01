@@ -3,7 +3,7 @@ package com.treintaytres.rehearsal.services
 import com.treintaytres.rehearsal.dtos.requests.TakeAttendanceRequestDto
 import com.treintaytres.rehearsal.dtos.requests.UpdateAttendanceRequestDto
 
-interface UserRehearsalService {
+interface PersonRehearsalService {
 
     fun takeAttendance(takeAttendance: TakeAttendanceRequestDto)
 

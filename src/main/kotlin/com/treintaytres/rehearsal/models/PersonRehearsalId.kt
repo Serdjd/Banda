@@ -6,21 +6,24 @@ import org.hibernate.Hibernate
 import java.io.Serializable
 import java.util.*
 
+/**
+ * Composite key of `person_ensayo`: the member being marked and the rehearsal.
+ */
 @Embeddable
-open class UserRehearsalId : Serializable {
-    @Column(name = "id_user", nullable = false)
-    open var userId: Long? = null
+open class PersonRehearsalId : Serializable {
+    @Column(name = "person_id", nullable = false)
+    open var personId: Long? = null
 
-    @Column(name = "id_ensayo", nullable = false)
+    @Column(name = "ensayo_id", nullable = false)
     open var rehearsalId: Long? = null
-    override fun hashCode(): Int = Objects.hash(userId, rehearsalId)
+    override fun hashCode(): Int = Objects.hash(personId, rehearsalId)
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other == null || Hibernate.getClass(this) != Hibernate.getClass(other)) return false
 
-        other as UserRehearsalId
+        other as PersonRehearsalId
 
-        return userId == other.userId && rehearsalId == other.rehearsalId
+        return personId == other.personId && rehearsalId == other.rehearsalId
     }
 
     companion object {
