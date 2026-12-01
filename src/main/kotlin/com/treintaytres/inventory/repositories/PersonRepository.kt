@@ -3,9 +3,37 @@ package com.treintaytres.inventory.repositories
 import com.treintaytres.inventory.dtos.PeopleListDto
 import com.treintaytres.user.models.Person
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 
 interface PersonRepository : JpaRepository<Person, Long> {
+
+    /**
+     * Clears the primary instrument (S10) of every member who had [playedInstrumentTypeId] as
+     * their primary, in one statement.
+     *
+     * The column is a foreign key, so it happily keeps pointing at a catalog entry that has been
+     * deactivated: nothing in the schema ends the reference when the instrument is retired. The
+     * application cannot silently promote a different instrument on the member's behalf, so
+     * clearing to NULL is the honest answer, and it is a bulk update rather than a per-member
+     * loop so the cost does not follow the size of the band.
+     *
+     * `flushAutomatically` puts the pending catalog change in the database first, so the two
+     * writes are ordered inside the caller's transaction; `clearAutomatically` drops the
+     * persistence context, which is the only way to stop a `Person` already loaded in it from
+     * still reporting a primary this statement just removed.
+     *
+     * @return the number of members whose primary was cleared
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+        """
+        UPDATE person p
+           SET p.primaryPlayedInstrumentType = NULL
+         WHERE p.primaryPlayedInstrumentType.id = :playedInstrumentTypeId
+        """
+    )
+    fun clearPrimaryPlayedInstrumentType(playedInstrumentTypeId: Long): Int
 
     @Query(
         value = """

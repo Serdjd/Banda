@@ -6,6 +6,7 @@ import com.treintaytres.inventory.models.ItemStatus
 import com.treintaytres.inventory.models.Location
 import com.treintaytres.inventory.repositories.ItemStatusRepository
 import com.treintaytres.inventory.repositories.LocationRepository
+import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.shared.models.CatalogEntry
 import com.treintaytres.shared.models.Tag
 import com.treintaytres.shared.repositories.TagRepository
@@ -21,7 +22,8 @@ class CatalogManagementService(
     private val locationRepository: LocationRepository,
     private val itemStatusRepository: ItemStatusRepository,
     private val tagRepository: TagRepository,
-    private val playedInstrumentTypeRepository: PlayedInstrumentTypeRepository
+    private val playedInstrumentTypeRepository: PlayedInstrumentTypeRepository,
+    private val personRepository: PersonRepository
 ) {
     @Transactional(readOnly = true)
     fun listLocations(includeInactive: Boolean = false) = list(locationRepository, includeInactive)
@@ -83,9 +85,19 @@ class CatalogManagementService(
     )
 
     @Transactional
-    fun deactivatePlayedInstrumentType(id: Long) = deactivate(
-        playedInstrumentTypeRepository, "played instrument type", id
-    )
+    fun deactivatePlayedInstrumentType(id: Long): CatalogEntryResponse {
+        // Same protected-entry rule, same 404 for an unknown id and same response shape as every
+        // other catalog deactivation: the shared helper answers first, so nothing below runs for
+        // an entry that was not found or may not be retired.
+        val deactivated = deactivate(playedInstrumentTypeRepository, "played instrument type", id)
+        // S10: `person.primary_played_instrument_type_id` points at this catalogue, and the
+        // foreign key does not care that the entry is now inactive, so without this a member
+        // would keep a primary instrument the application no longer offers. Clearing it in one
+        // statement is the honest minimum — promoting another instrument would speak for the
+        // member — and the members who never had this one as primary are left untouched.
+        personRepository.clearPrimaryPlayedInstrumentType(id)
+        return deactivated
+    }
 
     @Transactional(readOnly = true)
     fun listAll(catalog: String): List<CatalogEntryResponse> = when (catalog.lowercase()) {

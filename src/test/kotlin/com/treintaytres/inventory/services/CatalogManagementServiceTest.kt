@@ -4,6 +4,7 @@ import com.treintaytres.inventory.dtos.CatalogEntryRequest
 import com.treintaytres.inventory.models.ItemStatus
 import com.treintaytres.inventory.repositories.ItemStatusRepository
 import com.treintaytres.inventory.repositories.LocationRepository
+import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.shared.repositories.TagRepository
 import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -36,6 +37,7 @@ class CatalogManagementServiceTest {
         Mockito.mock(LocationRepository::class.java),
         statuses,
         Mockito.mock(TagRepository::class.java),
-        Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+        Mockito.mock(PlayedInstrumentTypeRepository::class.java),
+        Mockito.mock(PersonRepository::class.java)
     )
 }
