@@ -2,25 +2,29 @@ package com.treintaytres.auth.exceptions
 
 import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.security.SignatureException
+import jakarta.persistence.EntityNotFoundException
 import org.springframework.http.HttpStatus
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.http.ProblemDetail
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.AccountStatusException
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.slf4j.LoggerFactory
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
+
+    private val logger = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
     @ExceptionHandler(Exception::class)
     fun handleException(e: Exception): ProblemDetail {
 
         val errorDetail: ProblemDetail?
-
-        e.printStackTrace()
 
         when (e) {
             is BadCredentialsException -> {
@@ -31,9 +35,23 @@ class GlobalExceptionHandler {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.message)
                 errorDetail.setProperty("description", "The account is locked")
             }
+            // Spring Security's own type, including AuthorizationDeniedException thrown by
+            // @PreAuthorize. Without this import the branch matched kotlin.io.AccessDeniedException
+            // and every denial fell through to the catch-all below as a 500.
             is AccessDeniedException -> {
-                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.message)
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.message ?: "Access Denied")
                 errorDetail.setProperty("description", "You are not allowed to access this resource")
+            }
+            is EntityNotFoundException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.message)
+                errorDetail.setProperty("description", "The requested resource does not exist")
+            }
+            is MethodArgumentTypeMismatchException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST,
+                    "Parameter '${e.name}' must be a valid ${e.requiredType?.simpleName ?: "value"}"
+                )
+                errorDetail.setProperty("description", "The request is not valid")
             }
             is SignatureException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.message)
@@ -60,7 +78,15 @@ class GlobalExceptionHandler {
                 errorDetail.setProperty("description", "The JWT token has expired")
             }
             else -> {
-                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, e.message)
+                // Expected failures (denials, unknown resources, invalid input) need no stack
+                // trace; a real unexpected failure does, and only the log gets to see it.
+                logger.error("Unhandled exception", e)
+
+                // A message from an unexpected exception can carry internals: never echo it.
+                errorDetail = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Unexpected server error"
+                )
                 errorDetail.setProperty("description", "Unknown internal server error")
             }
         }

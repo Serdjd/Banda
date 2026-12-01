@@ -1,5 +1,7 @@
 package com.treintaytres.auth.configs
 
+import com.treintaytres.auth.exceptions.ApiAccessDeniedHandler
+import com.treintaytres.auth.exceptions.ApiAuthenticationEntryPoint
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.authentication.AuthenticationProvider
@@ -26,8 +28,18 @@ class SecurityConfiguration(
         .authorizeHttpRequests { auth ->
                 auth.requestMatchers("/auth/**")
                     .permitAll()
+                    // The generated API description is public: it documents the contract and
+                    // carries no data of its own.
+                    .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html")
+                    .permitAll()
                     .anyRequest()
                     .authenticated()
+        }
+        // Without an explicit entry point an anonymous request is answered 403 with an empty body,
+        // so a client cannot tell a missing session from an insufficient permission.
+        .exceptionHandling { handling ->
+            handling.authenticationEntryPoint(ApiAuthenticationEntryPoint)
+            handling.accessDeniedHandler(ApiAccessDeniedHandler())
         }.sessionManagement { session ->
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         }.authenticationProvider(authenticationProvider)
