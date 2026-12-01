@@ -6,10 +6,22 @@ import com.treintaytres.rehearsal.models.PersonRehearsal
 import com.treintaytres.rehearsal.models.PersonRehearsalId
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 
 interface PersonRehearsalRepository: JpaRepository<PersonRehearsal, PersonRehearsalId> {
 
     fun findPersonRehearsalById(id: PersonRehearsalId):PersonRehearsal?
+
+    /**
+     * Every attendance row of one rehearsal, as managed rows.
+     *
+     * Deleting them through their own entities (and not through a bulk statement) is what
+     * makes them leave the persistence context together with the rehearsal: a still-managed
+     * row that points at a removed rehearsal trips Hibernate's transient-reference check at
+     * flush.
+     */
+    @Query("select pr from PersonRehearsal pr where pr.rehearsal.id = :rehearsalId")
+    fun findAllByRehearsalId(@Param("rehearsalId") rehearsalId: Long): List<PersonRehearsal>
 
     @Query(
         "Select pr.rehearsal.id," +

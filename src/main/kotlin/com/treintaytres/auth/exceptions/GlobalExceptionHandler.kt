@@ -14,6 +14,7 @@ import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.servlet.resource.NoResourceFoundException
 import org.slf4j.LoggerFactory
 
 @RestControllerAdvice
@@ -43,6 +44,15 @@ class GlobalExceptionHandler {
                 errorDetail.setProperty("description", "You are not allowed to access this resource")
             }
             is EntityNotFoundException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.message)
+                errorDetail.setProperty("description", "The requested resource does not exist")
+            }
+            // A request no handler answers is resolved by the static-resource handler, which
+            // raises this instead of sending 404. Without its own branch it fell to the
+            // catch-all below, so a URL that simply does not exist was reported as a server
+            // fault. It is the same 404 contract as an unknown entity, so it answers the same
+            // shape.
+            is NoResourceFoundException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.message)
                 errorDetail.setProperty("description", "The requested resource does not exist")
             }
