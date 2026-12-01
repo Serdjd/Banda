@@ -41,5 +41,8 @@ out/
 /.atl/.skill-registry.cache.json
 /AGENTS.md
 /.atl/skill-registry.md
+
+### Local runtime data ###
+/data/
 /.codegraph/.gitignore
 /.codegraph/.gitignore
