@@ -1,11 +1,17 @@
 package com.treintaytres.rehearsal.services
 
-import com.treintaytres.rehearsal.dtos.requests.TakeAttendanceRequestDto
-import com.treintaytres.rehearsal.dtos.requests.UpdateAttendanceRequestDto
+import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
+import com.treintaytres.rehearsal.models.Attendance
 
 interface PersonRehearsalService {
 
-    fun takeAttendance(takeAttendance: TakeAttendanceRequestDto)
+    /**
+     * Records what happened, one entry per `personId`.
+     */
+    fun takeAttendance(rehearsalId: Long, attendance: List<AttendanceMarkRequestDto>)
 
-    fun updateAttendance(updateAttendance: UpdateAttendanceRequestDto)
+    /**
+     * The caller's own answer about their own row.
+     */
+    fun respond(rehearsalId: Long, attendance: Attendance)
 }

@@ -1,12 +1,14 @@
 package com.treintaytres.rehearsal.services
 
-import com.treintaytres.rehearsal.dtos.requests.TakeAttendanceRequestDto
+import com.treintaytres.auth.exceptions.InvalidRequestException
+import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
 import com.treintaytres.rehearsal.models.Attendance
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -50,7 +52,8 @@ class TakeAttendanceWriteTest {
             ACTOR_PERSON to "Actor Leader",
             MEMBER_A to "Member A",
             MEMBER_B to "Member B",
-            MEMBER_C to "Member C"
+            MEMBER_C to "Member C",
+            STRANGER to "Not Convoked"
         ).forEach { (personId, fullName) ->
             jdbc.update(
                 "INSERT INTO person (id, fullname, phone, federated, group_id) VALUES (?, ?, ?, false, ?)",
@@ -84,13 +87,11 @@ class TakeAttendanceWriteTest {
     @Test
     fun `marking three members changes exactly those three rows`() {
         personRehearsalService.takeAttendance(
-            TakeAttendanceRequestDto(
-                id = REHEARSAL_ID,
-                users = listOf(
-                    TakeAttendanceRequestDto.Member(MEMBER_A, Attendance.ATTENDED),
-                    TakeAttendanceRequestDto.Member(MEMBER_B, Attendance.MISSES),
-                    TakeAttendanceRequestDto.Member(MEMBER_C, Attendance.CONFIRMED)
-                )
+            REHEARSAL_ID,
+            listOf(
+                AttendanceMarkRequestDto(MEMBER_A, Attendance.ATTENDED),
+                AttendanceMarkRequestDto(MEMBER_B, Attendance.MISSES),
+                AttendanceMarkRequestDto(MEMBER_C, Attendance.ATTENDED)
             )
         )
         entityManager.flush()
@@ -104,7 +105,7 @@ class TakeAttendanceWriteTest {
         assertEquals(Attendance.INVITED.name, rows.getValue(ACTOR_PERSON).attendance, "the actor's row must be untouched")
         assertEquals(Attendance.ATTENDED.name, rows.getValue(MEMBER_A).attendance)
         assertEquals(Attendance.MISSES.name, rows.getValue(MEMBER_B).attendance)
-        assertEquals(Attendance.CONFIRMED.name, rows.getValue(MEMBER_C).attendance)
+        assertEquals(Attendance.ATTENDED.name, rows.getValue(MEMBER_C).attendance)
         assertEquals(
             setOf(MEMBER_A, MEMBER_B, MEMBER_C),
             rows.values.filter { it.attendance != Attendance.INVITED.name }.map { it.personId }.toSet(),
@@ -113,6 +114,30 @@ class TakeAttendanceWriteTest {
         rows.values.forEach { row ->
             assertEquals(REGISTERED_AT, row.registerAt, "marking attendance must not rewrite register_at")
         }
+    }
+
+    @Test
+    fun `marking a member who is not convoked changes nothing`() {
+        val before = rows()
+
+        val thrown = assertThrows(InvalidRequestException::class.java) {
+            personRehearsalService.takeAttendance(
+                REHEARSAL_ID,
+                listOf(
+                    AttendanceMarkRequestDto(MEMBER_A, Attendance.ATTENDED),
+                    AttendanceMarkRequestDto(STRANGER, Attendance.MISSES)
+                )
+            )
+        }
+        entityManager.flush()
+
+        assertEquals("Person $STRANGER is not convoked to rehearsal $REHEARSAL_ID", thrown.message)
+        assertEquals(before, rows(), "a rejected batch must leave every row as it was")
+        assertEquals(
+            setOf(ACTOR_PERSON, MEMBER_A, MEMBER_B, MEMBER_C),
+            rows().keys,
+            "a rejected batch must not create the row of the person it rejected"
+        )
     }
 
     private fun rows(): Map<Long, Row> = jdbc.query(
@@ -144,6 +169,7 @@ class TakeAttendanceWriteTest {
         const val MEMBER_A = 930002L
         const val MEMBER_B = 930003L
         const val MEMBER_C = 930004L
+        const val STRANGER = 930005L
         val REGISTERED_AT: Instant = Instant.parse("2026-03-04T05:06:07Z")
     }
 }
