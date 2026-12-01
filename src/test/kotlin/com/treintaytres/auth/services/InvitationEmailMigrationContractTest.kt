@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class InvitationEmailMigrationContractTest {
     @Test
     fun `manual migration adds nullable invitation recipient without guessing legacy emails`() {
-        val sql = Files.readString(Path.of("database/migrations/005_invitation_email_binding.sql"))
+        val sql = Files.readString(Path.of("database/migrations/legacy/005_invitation_email_binding.sql"))
 
         assertTrue(sql.contains("Create and verify a full database backup before applying"))
         assertTrue(sql.contains("ALTER TABLE public.token"))

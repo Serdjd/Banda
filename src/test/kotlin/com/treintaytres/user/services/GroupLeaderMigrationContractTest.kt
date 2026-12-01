@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class GroupLeaderMigrationContractTest {
     @Test
     fun `manual migration enforces one leader assignment per group and user`() {
-        val sql = Files.readString(Path.of("database/migrations/003_group_leader_assignment.sql"))
+        val sql = Files.readString(Path.of("database/migrations/legacy/003_group_leader_assignment.sql"))
 
         assertTrue(sql.contains("leader_user_id BIGINT"))
         assertTrue(sql.contains("group_leader_user_uq"))

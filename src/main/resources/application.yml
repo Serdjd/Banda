@@ -8,6 +8,14 @@ spring:
     username: root
     password: admin
     driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # The existing database already has every object V1 declares but no history
+    # table, so Flyway baselines it at version 0 and then runs V1, which is
+    # idempotent by design. A database built from empty runs V1 for real.
+    baseline-on-migrate: true
+    baseline-version: 0
   jpa:
     show-sql: true
     hibernate:
