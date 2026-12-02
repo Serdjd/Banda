@@ -19,11 +19,13 @@ import java.time.ZoneId
 /**
  * The member profile aggregate and who may read it (S8).
  *
- * Visibility is decided here, in one place for both routes, and in this order: the member
- * must exist first, so an id that does not exist is a 404 for everybody — a caller who is
- * refused cannot learn from the answer whether the id belongs to somebody. Only then is the
- * caller measured against the target: the member themselves, an `ADMIN` and a `GROUP_LEADER`
- * may read, and every other caller is refused.
+ * Visibility is decided here, in one place for both routes, and in this order: the caller is
+ * resolved first and measured against the id the request names — the member themselves, an
+ * `ADMIN` and a `GROUP_LEADER` may read, and every other caller is refused before the member
+ * is looked up. Only then is the member resolved. That order is the contract: the refusal does
+ * not depend on the id existing, so the status cannot be read as an answer to whether it does.
+ * Answering 404 to a caller who may not read anybody would turn the profile route into an
+ * existence oracle.
  */
 @Service
 class MemberProfileService(
@@ -51,17 +53,21 @@ class MemberProfileService(
 
     /**
      * Any member's profile, as far as the caller is allowed to see it.
+     *
+     * The authorization is decided before the lookup, so a caller who may not read this
+     * member is refused without the id being touched: the same 403 answers an id that exists
+     * and one that does not.
      */
     @Transactional(readOnly = true)
     fun profileOf(personId: Long): MemberProfileResponse {
-        val person = personRepository.findById(personId)
-            .orElseThrow { EntityNotFoundException("Member with id $personId not found") }
-
         val caller = currentUser()
-        val isSelf = caller.personOrNull()?.id == person.id
+        val isSelf = caller.personOrNull()?.id == personId
         if (!isSelf && !caller.isAdmin() && caller.role != Role.GROUP_LEADER) {
             throw AccessDeniedException("You are not allowed to see the profile of member $personId")
         }
+
+        val person = personRepository.findById(personId)
+            .orElseThrow { EntityNotFoundException("Member with id $personId not found") }
 
         return MemberProfileResponse(
             id = person.id,

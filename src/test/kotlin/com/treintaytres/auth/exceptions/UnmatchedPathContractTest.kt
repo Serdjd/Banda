@@ -5,6 +5,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import jakarta.persistence.EntityNotFoundException
 import java.util.TreeSet
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -70,10 +71,12 @@ class UnmatchedPathContractTest {
             body.get("instance").asText(),
             "the body names the request it answers"
         )
-        assertEquals(
-            "No static resource this/path/has/no/handler for request '/this/path/has/no/handler'.",
-            body.get("detail").asText(),
-            "the detail names what the caller asked for and invents nothing"
+        // The detail is the framework's, so it is asserted as a containment: what the contract
+        // owes the client is that the message names the request, not the sentence Spring
+        // happens to build today.
+        assertTrue(
+            body.get("detail").asText().contains(UNMATCHED_PATH),
+            "the detail names what the caller asked for and invents nothing: ${body.get("detail")}"
         )
     }
 

@@ -238,26 +238,39 @@ class MemberProfileEndpointsTest {
     }
 
     @Test
-    fun `an unknown member is not found even for a caller who may read anybody`() {
+    fun `a musician asking for an unknown id is refused without learning whether it exists`() {
         authenticateAs(USER_SELF, PERSON_WITH_STATS, Role.MUSICIAN)
 
-        // The id is resolved before visibility, so a refusal never replaces the 404: a
-        // musician probing ids learns "does not exist", which is the truth, and not a 403
-        // that would confirm the id belongs to somebody.
-        val refusal = bodyOf(performGet("/members/{id}/profile", UNKNOWN_PERSON), 404)
+        // The caller is measured against the id before the member is resolved, so the refusal
+        // is the same whether or not the id exists: a musician probing ids cannot read the
+        // status as an existence oracle. An existing id answers exactly this 403 too.
+        val refusal = bodyOf(performGet("/members/{id}/profile", UNKNOWN_PERSON), 403)
 
-        assertEquals(404, refusal.get("status").asInt())
-        assertEquals("Not Found", refusal.get("title").asText())
-        assertEquals("Member with id $UNKNOWN_PERSON not found", refusal.get("detail").asText())
-        assertFalse(refusal.has("fullName"), "the 404 leaks no member data: $refusal")
-        assertFalse(refusal.has("photoPath"), "the 404 leaks no member data: $refusal")
-        assertFalse(refusal.has("attendance"), "the 404 leaks no member data: $refusal")
-
-        authenticateAs(USER_ADMIN, null, Role.ADMIN)
         assertEquals(
-            "Member with id $UNKNOWN_PERSON not found",
-            bodyOf(performGet("/members/{id}/profile", UNKNOWN_PERSON), 404).get("detail").asText()
+            403,
+            refusal.get("status").asInt(),
+            "the refusal does not depend on the id existing"
         )
+        assertEquals("Forbidden", refusal.get("title").asText())
+        assertEquals(
+            "You are not allowed to see the profile of member $UNKNOWN_PERSON",
+            refusal.get("detail").asText()
+        )
+        assertEquals("You are not allowed to access this resource", refusal.get("properties").get("description").asText())
+        assertFalse(refusal.has("fullName"), "the refusal leaks no member data: $refusal")
+        assertFalse(refusal.has("photoPath"), "the refusal leaks no member data: $refusal")
+        assertFalse(refusal.has("attendance"), "the refusal leaks no member data: $refusal")
+
+        // A caller who may read anybody does reach the lookup, so the missing id is a 404.
+        authenticateAs(USER_ADMIN, null, Role.ADMIN)
+        val notFound = bodyOf(performGet("/members/{id}/profile", UNKNOWN_PERSON), 404)
+
+        assertEquals(404, notFound.get("status").asInt())
+        assertEquals("Not Found", notFound.get("title").asText())
+        assertEquals("Member with id $UNKNOWN_PERSON not found", notFound.get("detail").asText())
+        assertFalse(notFound.has("fullName"), "the 404 leaks no member data: $notFound")
+        assertFalse(notFound.has("photoPath"), "the 404 leaks no member data: $notFound")
+        assertFalse(notFound.has("attendance"), "the 404 leaks no member data: $notFound")
     }
 
     @Test

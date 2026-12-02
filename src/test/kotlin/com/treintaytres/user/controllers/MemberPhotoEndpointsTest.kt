@@ -231,6 +231,18 @@ class MemberPhotoEndpointsTest {
     }
 
     @Test
+    fun `a musician asking for an unknown member photo is refused without learning whether it exists`() {
+        authenticateAs(USER_COLLEAGUE, PERSON_COLLEAGUE, Role.MUSICIAN)
+
+        mvc.perform(get("/members/{id}/photo", UNKNOWN_PERSON))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.title").value("Forbidden"))
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.detail").value("You are not allowed to see the photo of member $UNKNOWN_PERSON"))
+            .andExpect(jsonPath("$.properties.description").value("You are not allowed to access this resource"))
+    }
+
+    @Test
     fun `a musician reading another member photo is refused`() {
         authenticateAs(USER_OWNER, PERSON_OWNER, Role.MUSICIAN)
         val photoPath = upload("avatar.png", "image/png", png(), expectedStatus = 200).get("photoPath").asText()

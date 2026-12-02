@@ -113,23 +113,24 @@ class MemberPhotoController(
     /**
      * Serves a member's photo: the bytes, with the content type they were accepted as.
      *
-     * The checks run in this order on purpose. An unknown member is a 404 for everybody, so
-     * an id that does not exist is never answered as a permission problem. Visibility comes
-     * before "has no photo", so a caller who may not see the profile cannot discover whether
-     * a photo exists. Only an authorised caller reaches "no photo", and for them it is 404:
-     * there is no placeholder image, and NULL is the only thing "no photo" means.
+     * The checks run in this order on purpose. Visibility comes first, so a caller who may not
+     * see this member's photo is refused whether or not the id names somebody: the refusal is
+     * computed from the request id alone and never discloses existence. Only an authorised
+     * caller reaches the lookup, where an unknown member is a 404 for them. "No photo" is 404
+     * as well, and only for a caller who was already allowed: there is no placeholder image,
+     * and NULL is the only thing "no photo" means.
      */
     @GetMapping("/{id}/photo")
     fun memberPhoto(@PathVariable id: Long): ResponseEntity<ByteArray> {
 
-        val person = personRepository.findById(id)
-            .orElseThrow { EntityNotFoundException("Member with id $id not found") }
-
         val caller = currentUser()
-        val isSelf = caller.personOrNull()?.id == person.id
+        val isSelf = caller.personOrNull()?.id == id
         if (!isSelf && !caller.isAdmin() && caller.role != Role.GROUP_LEADER) {
             throw AccessDeniedException("You are not allowed to see the photo of member $id")
         }
+
+        val person = personRepository.findById(id)
+            .orElseThrow { EntityNotFoundException("Member with id $id not found") }
 
         val relativePath = person.photoUrl
             ?: throw EntityNotFoundException("Member with id $id has no photo")
