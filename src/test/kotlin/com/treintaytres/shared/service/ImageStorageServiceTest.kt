@@ -4,6 +4,7 @@ import com.treintaytres.auth.exceptions.InvalidRequestException
 import jakarta.persistence.EntityNotFoundException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -107,9 +108,35 @@ class ImageStorageServiceTest {
             storage.store(oversized, "image/png")
         }
 
-        assertTrue(thrown.message!!.contains("5242880"), thrown.message)
+        assertTrue(thrown.message!!.contains("${ImageStorageService.MAX_BYTES}"), thrown.message)
         assertTrue(thrown.message!!.contains(ImageStorageService.MAX_SIZE_LABEL), thrown.message)
         assertFalse(Files.exists(root), "a rejected upload must not create the storage root")
+    }
+
+    @Test
+    fun `the limit is labelled in the unit it is expressed in`() {
+        // 5 * 1024 * 1024 bytes is 5 MiB, not 5 MB: the label must say what the number means.
+        assertEquals("5 MiB", ImageStorageService.MAX_SIZE_LABEL)
+
+        val thrown = assertThrows(InvalidRequestException::class.java) {
+            storage.store(ByteArray(ImageStorageService.MAX_BYTES.toInt() + 1).also { png().copyInto(it) }, "image/png")
+        }
+        assertFalse(thrown.message!!.contains("5 MB"), "the decimal unit mislabels the binary limit: ${thrown.message}")
+    }
+
+    @Test
+    fun `the label is computed from the byte count instead of being kept beside it`() {
+        // The message follows the limit because there is one statement of the limit, not two:
+        // the label is a function of the bytes, so changing the constant changes the message.
+        assertEquals(ImageStorageService.sizeLabel(ImageStorageService.MAX_BYTES), ImageStorageService.MAX_SIZE_LABEL)
+        assertEquals("2 MiB", ImageStorageService.sizeLabel(2L * 1024 * 1024))
+        assertNotEquals(
+            ImageStorageService.MAX_SIZE_LABEL,
+            ImageStorageService.sizeLabel(2L * 1024 * 1024),
+            "a different byte count must produce a different label"
+        )
+        assertEquals("512 KiB", ImageStorageService.sizeLabel(512L * 1024))
+        assertEquals("1500 bytes", ImageStorageService.sizeLabel(1500))
     }
 
     @Test
@@ -121,6 +148,42 @@ class ImageStorageServiceTest {
 
         assertEquals("image/png", content.contentType)
         assertTrue(content.bytes.contentEquals(bytes))
+    }
+
+    @Test
+    fun `a photo that vanished before the read is answered as absent`() {
+        val stored = storage.store(png(), "image/png")
+        assertTrue(Files.deleteIfExists(root.resolve(stored.relativePath)), "the stored file must be there to delete")
+
+        val thrown = assertThrows(EntityNotFoundException::class.java) { storage.read(stored.relativePath) }
+
+        assertEquals("The stored photo is not available", thrown.message)
+    }
+
+    @Test
+    fun `a path that is not a regular file is answered as absent`() {
+        val notAFile = root.resolve(ImageStorageService.PHOTO_DIRECTORY).resolve("folder.png")
+        Files.createDirectories(notAFile)
+
+        val thrown = assertThrows(EntityNotFoundException::class.java) {
+            storage.read("${ImageStorageService.PHOTO_DIRECTORY}/folder.png")
+        }
+
+        assertEquals("The stored photo is not available", thrown.message)
+    }
+
+    @Test
+    fun `a stored image leaves exactly one file behind and no partial write`() {
+        val stored = storage.store(png(), "image/png")
+
+        val photos = root.resolve(ImageStorageService.PHOTO_DIRECTORY)
+        val files = Files.list(photos).use { it.toList() }
+
+        assertEquals(
+            listOf(photos.resolve(stored.relativePath.substringAfterLast('/'))),
+            files,
+            "the write must land in place through a temporary file and leave nothing else behind"
+        )
     }
 
     @Test

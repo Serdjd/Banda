@@ -123,7 +123,7 @@ class MemberProfileEndpointsTest {
         authenticateAs(USER_ADMIN, null, Role.ADMIN)
 
         val expected = """
-            {"id":980101,"fullName":"Ana Dos Años","photoUrl":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1}]}
+            {"id":980101,"fullName":"Ana Dos Años","photoPath":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1}]}
         """.trimIndent()
 
         assertEquals(
@@ -203,13 +203,13 @@ class MemberProfileEndpointsTest {
     fun `the photo is returned exactly as stored and null when the member has none`() {
         authenticateAs(USER_ADMIN, null, Role.ADMIN)
 
-        assertEquals(
-            "photos/ana-dos-anos.png",
-            bodyOf(performGet("/members/{id}/profile", PERSON_WITH_STATS), 200).get("photoUrl").asText()
-        )
+        val profile = bodyOf(performGet("/members/{id}/profile", PERSON_WITH_STATS), 200)
 
-        val photoless = bodyOf(performGet("/members/{id}/profile", PERSON_NO_ATTENDANCE), 200).get("photoUrl")
-        assertTrue(photoless.isNull, "a member without a photo has no photoUrl, not a placeholder: $photoless")
+        assertEquals("photos/ana-dos-anos.png", profile.get("photoPath").asText())
+        assertFalse(profile.has("photoUrl"), "the field is a path, so the wire must not promise a URL: $profile")
+
+        val photoless = bodyOf(performGet("/members/{id}/profile", PERSON_NO_ATTENDANCE), 200).get("photoPath")
+        assertTrue(photoless.isNull, "a member without a photo has no photoPath, not a placeholder: $photoless")
     }
 
     @Test
@@ -250,7 +250,7 @@ class MemberProfileEndpointsTest {
         assertEquals("Not Found", refusal.get("title").asText())
         assertEquals("Member with id $UNKNOWN_PERSON not found", refusal.get("detail").asText())
         assertFalse(refusal.has("fullName"), "the 404 leaks no member data: $refusal")
-        assertFalse(refusal.has("photoUrl"), "the 404 leaks no member data: $refusal")
+        assertFalse(refusal.has("photoPath"), "the 404 leaks no member data: $refusal")
         assertFalse(refusal.has("attendance"), "the 404 leaks no member data: $refusal")
 
         authenticateAs(USER_ADMIN, null, Role.ADMIN)
@@ -319,10 +319,10 @@ class MemberProfileEndpointsTest {
     private fun section(id: Long, name: String) =
         jdbc.update("INSERT INTO \"group\" (id, name, active) VALUES (?, ?, true)", id, name)
 
-    private fun member(id: Long, fullName: String, groupId: Long, photoUrl: String?) =
+    private fun member(id: Long, fullName: String, groupId: Long, photoPath: String?) =
         jdbc.update(
             "INSERT INTO person (id, fullname, phone, federated, group_id, photo_url) VALUES (?, ?, ?, false, ?, ?)",
-            id, fullName, "600000000", groupId, photoUrl
+            id, fullName, "600000000", groupId, photoPath
         )
 
     private fun instrument(id: Long, name: String) =

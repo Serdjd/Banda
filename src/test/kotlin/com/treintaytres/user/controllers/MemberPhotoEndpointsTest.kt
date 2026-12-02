@@ -128,15 +128,20 @@ class MemberPhotoEndpointsTest {
 
         val body = upload("my-photo.png", "image/png", png(), expectedStatus = 200)
 
-        val photoUrl = body.get("photoUrl").asText()
-        assertTrue(photoUrl.matches(Regex("photos/[0-9a-f-]{36}\\.png")), "unexpected stored path $photoUrl")
-        assertFalse(photoUrl.contains("my-photo"), "the client's file name must not reach the filesystem")
+        assertEquals(
+            setOf("photoPath", "contentType", "size"),
+            body.fieldNames().asSequence().toSet(),
+            "the photo response carries the path, not a URL: $body"
+        )
+        val photoPath = body.get("photoPath").asText()
+        assertTrue(photoPath.matches(Regex("photos/[0-9a-f-]{36}\\.png")), "unexpected stored path $photoPath")
+        assertFalse(photoPath.contains("my-photo"), "the client's file name must not reach the filesystem")
         assertEquals("image/png", body.get("contentType").asText())
         assertEquals(png().size.toLong(), body.get("size").asLong())
 
-        assertTrue(Files.isRegularFile(storageRoot.resolve(photoUrl)), "the file is not under the configured root")
-        assertTrue(Files.readAllBytes(storageRoot.resolve(photoUrl)).contentEquals(png()))
-        assertEquals(photoUrl, storedPhotoUrl(PERSON_OWNER))
+        assertTrue(Files.isRegularFile(storageRoot.resolve(photoPath)), "the file is not under the configured root")
+        assertTrue(Files.readAllBytes(storageRoot.resolve(photoPath)).contentEquals(png()))
+        assertEquals(photoPath, storedPhotoPath(PERSON_OWNER))
         assertEquals(1, storedFiles().size)
     }
 
@@ -153,7 +158,7 @@ class MemberPhotoEndpointsTest {
                 )
             }
 
-        assertEquals(null, storedPhotoUrl(PERSON_OWNER))
+        assertEquals(null, storedPhotoPath(PERSON_OWNER))
         assertFalse(Files.exists(storageRoot), "a rejected upload must not create the storage root")
     }
 
@@ -166,12 +171,16 @@ class MemberPhotoEndpointsTest {
             .also {
                 assertEquals(
                     "The image is too large: ${oversized.size} bytes exceeds the maximum of " +
-                        "5242880 bytes (5 MB)",
+                        "${ImageStorageService.MAX_BYTES} bytes (${ImageStorageService.MAX_SIZE_LABEL})",
                     it.get("detail").asText()
+                )
+                assertFalse(
+                    it.get("detail").asText().contains("5 MB"),
+                    "5 MiB must not be labelled with the decimal unit: ${it.get("detail").asText()}"
                 )
             }
 
-        assertEquals(null, storedPhotoUrl(PERSON_OWNER))
+        assertEquals(null, storedPhotoPath(PERSON_OWNER))
         assertFalse(Files.exists(storageRoot), "a rejected upload must not create the storage root")
     }
 
@@ -181,9 +190,9 @@ class MemberPhotoEndpointsTest {
 
         val body = upload("../../escaped.png", "image/png", png(), expectedStatus = 200)
 
-        val photoUrl = body.get("photoUrl").asText()
-        assertFalse(photoUrl.contains(".."), "the stored path must be generated, not sanitised: $photoUrl")
-        assertTrue(Files.isRegularFile(storageRoot.resolve(photoUrl)))
+        val photoPath = body.get("photoPath").asText()
+        assertFalse(photoPath.contains(".."), "the stored path must be generated, not sanitised: $photoPath")
+        assertTrue(Files.isRegularFile(storageRoot.resolve(photoPath)))
         assertEquals(1, storedFiles().size)
         assertFalse(Files.exists(storageBase.resolve("escaped.png")), "a file escaped the storage root")
         assertFalse(Files.exists(storageBase.getParent().resolve("escaped.png")), "a file escaped the storage root")
@@ -224,7 +233,7 @@ class MemberPhotoEndpointsTest {
     @Test
     fun `a musician reading another member photo is refused`() {
         authenticateAs(USER_OWNER, PERSON_OWNER, Role.MUSICIAN)
-        val photoUrl = upload("avatar.png", "image/png", png(), expectedStatus = 200).get("photoUrl").asText()
+        val photoPath = upload("avatar.png", "image/png", png(), expectedStatus = 200).get("photoPath").asText()
 
         authenticateAs(USER_COLLEAGUE, PERSON_COLLEAGUE, Role.MUSICIAN)
         mvc.perform(get("/members/{id}/photo", PERSON_OWNER))
@@ -249,20 +258,37 @@ class MemberPhotoEndpointsTest {
             assertEquals("image/png", result.response.contentType)
         }
 
-        assertEquals(photoUrl, storedPhotoUrl(PERSON_OWNER))
+        assertEquals(photoPath, storedPhotoPath(PERSON_OWNER))
+    }
+
+    @Test
+    fun `a photo whose file vanished is not found instead of a server error`() {
+        authenticateAs(USER_OWNER, PERSON_OWNER, Role.MUSICIAN)
+        val photoPath = upload("vanishing.png", "image/png", png(), expectedStatus = 200).get("photoPath").asText()
+
+        // The row still names the photo and the file is gone: that is an absent photo, not a fault.
+        assertTrue(Files.deleteIfExists(storageRoot.resolve(photoPath)), "the stored file must be there to delete")
+
+        mvc.perform(get("/members/{id}/photo", PERSON_OWNER))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.title").value("Not Found"))
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.detail").value("The stored photo is not available"))
+
+        assertEquals(photoPath, storedPhotoPath(PERSON_OWNER), "reading must not rewrite the row")
     }
 
     @Test
     fun `replacing a photo deletes the previous file`() {
         authenticateAs(USER_OWNER, PERSON_OWNER, Role.MUSICIAN)
 
-        val first = upload("first.png", "image/png", png(), expectedStatus = 200).get("photoUrl").asText()
-        val second = upload("second.png", "image/png", png(), expectedStatus = 200).get("photoUrl").asText()
+        val first = upload("first.png", "image/png", png(), expectedStatus = 200).get("photoPath").asText()
+        val second = upload("second.png", "image/png", png(), expectedStatus = 200).get("photoPath").asText()
 
         assertNotEquals(first, second)
         assertFalse(Files.exists(storageRoot.resolve(first)), "the replaced file survived on disk")
         assertTrue(Files.isRegularFile(storageRoot.resolve(second)))
-        assertEquals(second, storedPhotoUrl(PERSON_OWNER))
+        assertEquals(second, storedPhotoPath(PERSON_OWNER))
         assertEquals(1, storedFiles().size)
     }
 
@@ -288,7 +314,7 @@ class MemberPhotoEndpointsTest {
 
         val body = jacksonObjectMapper().readTree(result.response.contentAsString)
         assertEquals("The request must carry the image in the multipart field 'image'", body.get("detail").asText())
-        assertEquals(null, storedPhotoUrl(PERSON_OWNER))
+        assertEquals(null, storedPhotoPath(PERSON_OWNER))
         assertFalse(Files.exists(storageRoot), "a refused upload must not create the storage root")
     }
 
@@ -318,7 +344,7 @@ class MemberPhotoEndpointsTest {
                 .content("""{"photo":"base64"}""")
         ).andExpect(status().isUnsupportedMediaType)
 
-        assertEquals(null, storedPhotoUrl(PERSON_OWNER))
+        assertEquals(null, storedPhotoPath(PERSON_OWNER))
         assertFalse(Files.exists(storageRoot), "a refused upload must not create the storage root")
     }
 
@@ -331,7 +357,7 @@ class MemberPhotoEndpointsTest {
         return jacksonObjectMapper().readTree(result.response.contentAsString)
     }
 
-    private fun storedPhotoUrl(personId: Long): String? =
+    private fun storedPhotoPath(personId: Long): String? =
         jdbc.queryForObject("SELECT photo_url FROM person WHERE id = ?", String::class.java, personId)
 
     private fun storedFiles(): List<Path> {
@@ -344,7 +370,9 @@ class MemberPhotoEndpointsTest {
     private fun clearStorage() {
         if (!Files.exists(storageRoot)) return
 
-        Files.walk(storageRoot).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+        Files.walk(storageRoot).use { paths ->
+            paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+        }
     }
 
     private fun authenticateAs(userId: Long, personId: Long?, role: Role) {
@@ -395,7 +423,9 @@ class MemberPhotoEndpointsTest {
         fun removeStorage() {
             if (!Files.exists(storageBase)) return
 
-            Files.walk(storageBase).sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            Files.walk(storageBase).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
         }
 
         const val PNG_BASE64 =

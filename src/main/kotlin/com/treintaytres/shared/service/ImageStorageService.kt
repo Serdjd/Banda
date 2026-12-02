@@ -5,10 +5,13 @@ import jakarta.persistence.EntityNotFoundException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.nio.charset.StandardCharsets.US_ASCII
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 /**
@@ -69,10 +72,40 @@ class ImageStorageService(
 
         val relativePath = "$PHOTO_DIRECTORY/${UUID.randomUUID()}.${type.extension}"
         val target = root.resolve(relativePath)
-        Files.createDirectories(root.resolve(PHOTO_DIRECTORY))
-        Files.write(target, bytes)
+        val directory = root.resolve(PHOTO_DIRECTORY)
+        Files.createDirectories(directory)
+        writeInPlace(directory, target, bytes)
 
         return StoredImage(relativePath, type.contentType, bytes.size.toLong())
+    }
+
+    /**
+     * Writes the image through a temporary file in its own directory and moves it into place.
+     *
+     * Writing straight to the final name leaves a truncated file behind whenever the write
+     * fails part-way, and a file under `photos/` that no row names is an orphan nobody
+     * collects. The move is a rename within one directory, so the final name appears complete
+     * or not at all, and a failed write removes the temporary file it created.
+     */
+    private fun writeInPlace(directory: Path, target: Path, bytes: ByteArray) {
+        // The temporary name is derived from the generated target name, so it is as
+        // unguessable as the photo and carries nothing from the caller either. A plain write
+        // is used rather than `createTempFile` so the file keeps the permissions an ordinary
+        // upload gets instead of the owner-only mode a temporary file is created with.
+        val temporary = directory.resolve(".${target.fileName}.part")
+
+        try {
+            Files.write(temporary, bytes)
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE)
+            } catch (unsupported: AtomicMoveNotSupportedException) {
+                // A provider without atomic rename still benefits from the temporary file:
+                // the target is only created once the bytes are complete.
+                Files.move(temporary, target)
+            }
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
     }
 
     /**
@@ -85,15 +118,27 @@ class ImageStorageService(
     fun read(relativePath: String): StoredImageContent {
 
         val path = resolveWithinRoot(relativePath)
-            ?: throw EntityNotFoundException("The stored photo is not available")
+            ?: throw absentPhoto()
 
-        if (!Files.isRegularFile(path)) throw EntityNotFoundException("The stored photo is not available")
+        if (!Files.isRegularFile(path)) throw absentPhoto()
 
         val contentType = imageTypeOf(path)?.contentType
-            ?: throw EntityNotFoundException("The stored photo is not available")
+            ?: throw absentPhoto()
 
-        return StoredImageContent(Files.readAllBytes(path), contentType)
+        val bytes = try {
+            Files.readAllBytes(path)
+        } catch (vanished: NoSuchFileException) {
+            // The row named this photo and the file was there a moment ago: another request
+            // replaced the photo between the check above and this read. There is no photo to
+            // serve, which is the same answer as an absent one — a 500 would report a broken
+            // server where the truth is simply that this file no longer exists.
+            throw absentPhoto()
+        }
+
+        return StoredImageContent(bytes, contentType)
     }
+
+    private fun absentPhoto() = EntityNotFoundException("The stored photo is not available")
 
     /**
      * Removes a stored image, and nothing else.
@@ -173,8 +218,25 @@ class ImageStorageService(
         /** The largest accepted upload, in bytes. Also used in the rejection message. */
         const val MAX_BYTES: Long = 5L * 1024 * 1024
 
-        /** The same limit as the caller is told about it. */
-        const val MAX_SIZE_LABEL: String = "5 MB"
+        /**
+         * The same limit as the caller is told about it, derived from [MAX_BYTES].
+         *
+         * It used to be a second constant reading "5 MB" next to a limit of 5 * 1024 * 1024
+         * bytes, which is 5 MiB: two statements of one fact that could disagree, and did —
+         * the unit was wrong. Deriving it means the message follows the limit wherever the
+         * limit goes.
+         */
+        val MAX_SIZE_LABEL: String = sizeLabel(MAX_BYTES)
+
+        private const val KIB: Long = 1024
+        private const val MIB: Long = 1024 * KIB
+
+        /** A byte count in the largest binary unit it is a whole number of. */
+        internal fun sizeLabel(bytes: Long): String = when {
+            bytes % MIB == 0L -> "${bytes / MIB} MiB"
+            bytes % KIB == 0L -> "${bytes / KIB} KiB"
+            else -> "$bytes bytes"
+        }
 
         /** Stored images live in one directory under the root, never at the root itself. */
         const val PHOTO_DIRECTORY: String = "photos"

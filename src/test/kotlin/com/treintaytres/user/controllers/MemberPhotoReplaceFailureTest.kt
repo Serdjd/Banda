@@ -8,6 +8,7 @@ import com.treintaytres.user.models.User
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -83,6 +84,31 @@ class MemberPhotoReplaceFailureTest {
             storedFiles(),
             "the new file must not be left behind as an orphan"
         )
+    }
+
+    @Test
+    fun `a previous photo that cannot be deleted does not fail the replacement`() {
+        // A non-empty directory is a stored path that cannot be unlinked, so the cleanup of
+        // the previous photo fails for real instead of being simulated. The replacement is
+        // already committed by then: the client gets its success and the row names the new file.
+        val undeletable = root.resolve(ImageStorageService.PHOTO_DIRECTORY).resolve("undeletable")
+        Files.createDirectories(undeletable)
+        Files.write(undeletable.resolve("kept.png"), png())
+        val previous = "${ImageStorageService.PHOTO_DIRECTORY}/undeletable"
+        member.photoUrl = previous
+        Mockito.`when`(repository.findById(PERSON_ID)).thenReturn(Optional.of(member))
+        Mockito.`when`(repository.saveAndFlush(any(Person::class.java))).thenReturn(member)
+        authenticateAsOwner()
+
+        val controller = MemberPhotoController(storage, repository)
+
+        val response = controller.uploadOwnPhoto(MockMultipartFile("image", "new.png", "image/png", png()))
+
+        assertEquals(200, response.statusCode.value(), "a failed cleanup must not turn a committed replacement into a fault")
+        val stored = member.photoUrl
+        assertNotEquals(previous, stored, "the row must point at the new file")
+        assertTrue(Files.isRegularFile(root.resolve(stored!!)), "the new file must be on disk and referenced")
+        assertTrue(Files.isDirectory(undeletable), "the cleanup failed for real, so the old path survives")
     }
 
     @Test

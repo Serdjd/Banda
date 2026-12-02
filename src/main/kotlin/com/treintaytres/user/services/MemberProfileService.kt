@@ -66,7 +66,7 @@ class MemberProfileService(
         return MemberProfileResponse(
             id = person.id,
             fullName = person.fullName,
-            photoUrl = person.photoUrl,
+            photoPath = person.photoUrl,
             section = person.group.name,
             playedInstruments = instrumentsOf(person),
             attendance = statisticsOf(person.id),
