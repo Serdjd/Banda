@@ -1,7 +1,8 @@
 package com.treintaytres.rehearsal.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.inventory.repositories.PersonRepository
-import com.treintaytres.rehearsal.dtos.requests.TakeAttendanceRequestDto
+import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
 import com.treintaytres.rehearsal.models.Attendance
 import com.treintaytres.rehearsal.models.PersonRehearsal
 import com.treintaytres.rehearsal.models.PersonRehearsalId
@@ -32,13 +33,13 @@ class RehearsalAttendanceRulesTest {
     fun `a batch naming a member who was not convoked is refused and writes nothing`() {
         signIn(Role.ADMIN, SECTION_A)
         val convoked = given(SECTION_A, MEMBER).single()
-        val thrown = assertThrows(EntityNotFoundException::class.java) {
-            service.takeAttendance(batch(MEMBER to Attendance.ATTENDED, STRANGER to Attendance.ATTENDED))
+        val thrown = assertThrows(InvalidRequestException::class.java) {
+            service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED, STRANGER to Attendance.ATTENDED))
         }
-        assertEquals("Not convoked to rehearsal $REHEARSAL: person ids $STRANGER", thrown.message)
+        assertEquals("Person $STRANGER is not convoked to rehearsal $REHEARSAL", thrown.message)
         assertEquals(Attendance.INVITED, convoked.attendance, "a refused batch must not touch a convoked row")
         verify(rows, never()).saveAll(anyList())
-        service.takeAttendance(batch(MEMBER to Attendance.ATTENDED))
+        service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED))
         assertEquals(Attendance.ATTENDED, convoked.attendance, "a fully convoked batch is written")
     }
 
@@ -50,8 +51,8 @@ class RehearsalAttendanceRulesTest {
         ).forEach { (actorRole, section, allowed) ->
             signIn(actorRole, section)
             val convoked = given(SECTION_A, MEMBER).single()
-            if (allowed) service.takeAttendance(batch(MEMBER to Attendance.ATTENDED))
-            else assertThrows(AccessDeniedException::class.java) { service.takeAttendance(batch(MEMBER to Attendance.ATTENDED)) }
+            if (allowed) service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED))
+            else assertThrows(AccessDeniedException::class.java) { service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED)) }
             assertEquals(if (allowed) Attendance.ATTENDED else Attendance.INVITED, convoked.attendance, "$actorRole in $section")
         }
     }
@@ -80,9 +81,8 @@ class RehearsalAttendanceRulesTest {
         SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken(user, null, emptyList())
     }
 
-    private fun batch(vararg members: Pair<Long, Attendance>) = TakeAttendanceRequestDto(
-        REHEARSAL, members.map { TakeAttendanceRequestDto.Member(it.first, it.second) }
-    )
+    private fun batch(vararg members: Pair<Long, Attendance>) =
+        members.map { AttendanceMarkRequestDto(it.first, it.second) }
 
     private companion object {
         const val REHEARSAL = 7L
