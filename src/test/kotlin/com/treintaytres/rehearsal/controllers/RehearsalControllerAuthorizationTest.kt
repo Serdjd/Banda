@@ -68,6 +68,13 @@ class RehearsalControllerAuthorizationTest {
     }
 
     @Test
+    fun `the add and remove acknowledgements keep their baseline wording`() {
+        authenticateAs(Role.ADMIN)
+        assertEquals("Users added successfully", controller.addPersons(7L, setOf(3L)).body)
+        assertEquals("Users removed successfully", controller.removePersons(7L, setOf(3L)).body)
+    }
+
+    @Test
     fun `any authenticated user may read rehearsals`() {
         Mockito.`when`(service.list()).thenReturn(emptyList())
         Mockito.`when`(service.listPersons(7L)).thenReturn(emptyList())
@@ -99,7 +106,7 @@ class RehearsalControllerAuthorizationTest {
         date = Instant.parse("2026-01-10T18:00:00Z"),
         duration = LocalTime.of(1, 0),
         location = PGpoint(0.0, 0.0),
-        musicianIds = listOf(3L)
+        groupIds = listOf(3L)
     )
 
     private fun authenticateAs(role: Role) {
