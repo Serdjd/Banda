@@ -6,7 +6,9 @@ package com.treintaytres.user.dtos
  *
  * Every field is the member as stored, with nothing derived and nothing promised:
  *
- * - `photoUrl` is `person.photo_url` verbatim, and `null` when the member has no photo.
+ * - `photoPath` is `person.photo_url` verbatim, and `null` when the member has no photo. It is
+ *   a path relative to the configured storage root and not a URL, and the name says so: there
+ *   is nothing fetchable in it, and reading it is an authenticated request like any other.
  *   There is no placeholder: "no photo" is not an image.
  * - `section` is a single name, because a person belongs to exactly one group.
  * - `playedInstruments` carries one entry per instrument the member plays, sorted by name only
@@ -22,7 +24,7 @@ package com.treintaytres.user.dtos
 data class MemberProfileResponse(
     val id: Long,
     val fullName: String,
-    val photoUrl: String?,
+    val photoPath: String?,
     val section: String,
     val playedInstruments: List<MemberProfileInstrumentResponse>,
     val attendance: List<MemberAttendanceYearResponse>,

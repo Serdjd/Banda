@@ -44,8 +44,7 @@ class GlobalExceptionHandler {
                 errorDetail.setProperty("description", "You are not allowed to access this resource")
             }
             is EntityNotFoundException -> {
-                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.message)
-                errorDetail.setProperty("description", "The requested resource does not exist")
+                errorDetail = notFound(e.message)
             }
             // A request no handler answers is resolved by the static-resource handler, which
             // raises this instead of sending 404. Without its own branch it fell to the
@@ -53,8 +52,7 @@ class GlobalExceptionHandler {
             // fault. It is the same 404 contract as an unknown entity, so it answers the same
             // shape.
             is NoResourceFoundException -> {
-                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.message)
-                errorDetail.setProperty("description", "The requested resource does not exist")
+                errorDetail = notFound(e.message)
             }
             is MethodArgumentTypeMismatchException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(
@@ -101,6 +99,19 @@ class GlobalExceptionHandler {
             }
         }
 
+        return errorDetail
+    }
+
+    /**
+     * The one 404 this advice builds.
+     *
+     * An entity that does not exist and a path no handler answers are the same contract to a
+     * client, so the status and the description live in one place; only the detail differs, and
+     * it comes from whichever exception raised it.
+     */
+    private fun notFound(detail: String?): ProblemDetail {
+        val errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, detail)
+        errorDetail.setProperty("description", "The requested resource does not exist")
         return errorDetail
     }
 

@@ -9,6 +9,7 @@ import jakarta.persistence.EntityNotFoundException
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.AccessDeniedException
+import org.slf4j.LoggerFactory
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -37,6 +38,8 @@ class MemberPhotoController(
     private val personRepository: PersonRepository,
 ) {
 
+    private val logger = LoggerFactory.getLogger(MemberPhotoController::class.java)
+
     /**
      * Stores the caller's own photo and answers where it landed.
      *
@@ -45,6 +48,12 @@ class MemberPhotoController(
      * removed. A failure before the row is written leaves the previous photo both referenced
      * and on disk, and the new file is dropped so the disk keeps the same accounting as the
      * table. There is no window in which the row names a file that does not exist.
+     *
+     * Removing the previous file is the one step that must not be able to fail the request:
+     * by then the replacement has happened and the row names the new photo, so a cleanup that
+     * fails changes nothing the client asked for. The failure is recorded instead of answered
+     * — an operator can remove the old file later, and a retry does not leave the previous
+     * upload orphaned behind a 500 the caller cannot act on.
      */
     @PutMapping("/me/photo", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
     fun uploadOwnPhoto(
@@ -78,31 +87,50 @@ class MemberPhotoController(
             throw failure
         }
 
-        previous?.let { imageStorageService.delete(it) }
+        previous?.let { removePreviousPhoto(callerPersonId, it) }
 
         return ResponseEntity.ok(MemberPhotoResponse(stored.relativePath, stored.contentType, stored.size))
     }
 
     /**
+     * Removes the photo a replacement superseded, and never lets that removal fail the request.
+     *
+     * The row already names the new file, so answering an error here would tell the client a
+     * replacement failed when it did not, and a retry would only produce a second orphan.
+     */
+    private fun removePreviousPhoto(personId: Long, previousPath: String) {
+        try {
+            imageStorageService.delete(previousPath)
+        } catch (failure: Exception) {
+            logger.warn(
+                "Member {} was given a new photo but the previous file {} could not be removed; " +
+                    "it is no longer referenced and can be deleted by hand",
+                personId, previousPath, failure
+            )
+        }
+    }
+
+    /**
      * Serves a member's photo: the bytes, with the content type they were accepted as.
      *
-     * The checks run in this order on purpose. An unknown member is a 404 for everybody, so
-     * an id that does not exist is never answered as a permission problem. Visibility comes
-     * before "has no photo", so a caller who may not see the profile cannot discover whether
-     * a photo exists. Only an authorised caller reaches "no photo", and for them it is 404:
-     * there is no placeholder image, and NULL is the only thing "no photo" means.
+     * The checks run in this order on purpose. Visibility comes first, so a caller who may not
+     * see this member's photo is refused whether or not the id names somebody: the refusal is
+     * computed from the request id alone and never discloses existence. Only an authorised
+     * caller reaches the lookup, where an unknown member is a 404 for them. "No photo" is 404
+     * as well, and only for a caller who was already allowed: there is no placeholder image,
+     * and NULL is the only thing "no photo" means.
      */
     @GetMapping("/{id}/photo")
     fun memberPhoto(@PathVariable id: Long): ResponseEntity<ByteArray> {
 
-        val person = personRepository.findById(id)
-            .orElseThrow { EntityNotFoundException("Member with id $id not found") }
-
         val caller = currentUser()
-        val isSelf = caller.personOrNull()?.id == person.id
+        val isSelf = caller.personOrNull()?.id == id
         if (!isSelf && !caller.isAdmin() && caller.role != Role.GROUP_LEADER) {
             throw AccessDeniedException("You are not allowed to see the photo of member $id")
         }
+
+        val person = personRepository.findById(id)
+            .orElseThrow { EntityNotFoundException("Member with id $id not found") }
 
         val relativePath = person.photoUrl
             ?: throw EntityNotFoundException("Member with id $id has no photo")
@@ -118,5 +146,8 @@ class MemberPhotoController(
 /**
  * What the uploader gets back: where the image landed relative to the storage root (the
  * value `person.photo_url` now holds), what it was recognised as, and its size in bytes.
+ *
+ * `photoPath` says what the value is — a path under the configured root, never a URL — so a
+ * client cannot mistake it for something fetchable.
  */
-data class MemberPhotoResponse(val photoUrl: String, val contentType: String, val size: Long)
+data class MemberPhotoResponse(val photoPath: String, val contentType: String, val size: Long)

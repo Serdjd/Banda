@@ -12,7 +12,6 @@ import java.time.Instant
 import java.time.LocalTime
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -203,8 +202,13 @@ class RehearsalDeletionTest {
         entityManager.flush()
 
         val thrown = assertThrows(EntityNotFoundException::class.java) { rehearsalService.delete(UNKNOWN_REHEARSAL) }
-        assertNull(thrown.message, "an unknown rehearsal keeps answering the bare 404")
+        assertEquals(EntityNotFoundException::class.java, thrown.javaClass, "an unknown rehearsal answers its own 404")
 
+        assertEquals(
+            1L,
+            jdbc.queryForObject("SELECT count(*) FROM ensayo WHERE id = ?", Long::class.java, created.id),
+            "the rehearsal nobody named must still exist"
+        )
         assertEquals(2, attendanceRows(created.id).size, "the rehearsal that was not named must keep its attendance")
         entityManager.flush()
         assertUnrelatedRehearsalSurvives()

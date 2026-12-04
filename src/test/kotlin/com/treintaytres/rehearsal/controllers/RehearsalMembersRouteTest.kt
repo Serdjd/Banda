@@ -79,6 +79,12 @@ class RehearsalMembersRouteTest {
                 "VALUES (?, 'Sectional', '', ?, point(0,0), ?, 'SCHEDULED', '01:00:00')",
             REHEARSAL_ID, Timestamp.from(DATE), CREATOR_LOGIN
         )
+        // A rehearsal that can actually exist records the section it was created over: the
+        // invited person belongs to it, and the excluded person was dropped from it afterwards.
+        jdbc.update(
+            "INSERT INTO ensayo_group (ensayo_id, group_id) VALUES (?, ?)",
+            REHEARSAL_ID, GROUP_ID
+        )
         jdbc.update(
             "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) VALUES (?, ?, 'INVITED', ?)",
             CONVOKED_PERSON, REHEARSAL_ID, Timestamp.from(DATE)

@@ -87,6 +87,12 @@ class PersonRehearsalServiceImpl(
      * not theirs. A caller with no person has no row to answer for, and a rehearsal the
      * caller was not convoked to has no row either: one is a rejected request, the other is
      * an absent resource.
+     *
+     * A row that already carries `ATTENDED` or `MISSES` is answered no: once the organiser has
+     * recorded what happened, that is a fact about the past and a member's answer must not
+     * erase it. Answering over the member's own earlier `CONFIRMED` or `DENIED` is the same
+     * question being answered again, and stays allowed. Nothing is written before every check
+     * passes, so a refused answer leaves the stored attendance as it was.
      */
     @Transactional
     override fun respond(rehearsalId: Long, attendance: Attendance) {
@@ -109,6 +115,15 @@ class PersonRehearsalServiceImpl(
                 it.rehearsalId = rehearsalId
             }
         ) ?: throw EntityNotFoundException("Person ${person.id} is not convoked to rehearsal $rehearsalId")
+
+        // `ATTENDED`/`MISSES` are not a state a member may move the row out of: the organiser
+        // recorded reality, and an answer given afterwards cannot un-record it.
+        if (row.attendance in ORGANISER_RECORD) {
+            throw InvalidRequestException(
+                "Attendance for person ${person.id} in rehearsal $rehearsalId is already recorded as " +
+                    "${row.attendance.name}, and a member's answer cannot overwrite the organiser's record"
+            )
+        }
 
         // `register_at` keeps whatever the row already carries: answering a rehearsal is not
         // a new registration, and this task does not decide its semantics.
