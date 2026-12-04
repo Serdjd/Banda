@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 class InventoryMigrationContractTest {
     @Test
     fun `item unification migration is transactional preserves history and retains legacy sources`() {
-        val sql = Files.readString(Path.of("database/migrations/008_item_unification.sql"))
+        val sql = Files.readString(Path.of("database/migrations/legacy/008_item_unification.sql"))
 
         assertTrue(sql.contains("BEGIN;"))
         assertTrue(sql.contains("COMMIT;"))
@@ -35,7 +35,7 @@ class InventoryMigrationContractTest {
 
     @Test
     fun `person projection migration is reversible transactional and idempotent`() {
-        val sql = Files.readString(Path.of("database/migrations/009_person_active_item_projection.sql"))
+        val sql = Files.readString(Path.of("database/migrations/legacy/009_person_active_item_projection.sql"))
 
         assertTrue(sql.contains("BEGIN;"))
         assertTrue(sql.contains("COMMIT;"))
@@ -58,7 +58,7 @@ class InventoryMigrationContractTest {
     @Test
     fun `manual migration preserves required T1 persistence rules`() {
         val sql = Files.readString(
-            Path.of("database/migrations/002_inventory_catalogs_and_history.sql")
+            Path.of("database/migrations/legacy/002_inventory_catalogs_and_history.sql")
         )
 
         assertTrue(sql.contains("ALTER TABLE public.category ALTER COLUMN id TYPE BIGINT"))

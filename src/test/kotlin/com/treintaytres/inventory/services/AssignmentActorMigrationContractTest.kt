@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class AssignmentActorMigrationContractTest {
     @Test
     fun `manual migration preserves legacy person actors and adds user provenance`() {
-        val sql = Files.readString(Path.of("database/migrations/004_assignment_user_provenance.sql"))
+        val sql = Files.readString(Path.of("database/migrations/legacy/004_assignment_user_provenance.sql"))
 
         assertTrue(sql.contains("Create and verify a full database backup before applying"))
         assertTrue(sql.contains("ALTER TABLE public.person_instrument"))

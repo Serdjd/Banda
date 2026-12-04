@@ -1,32 +1,39 @@
 package com.treintaytres.rehearsal.models
 
 import com.treintaytres.shared.types.EnumBdType
-import com.treintaytres.user.models.User
+import com.treintaytres.user.models.Person
 import jakarta.persistence.*
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.Type
 import java.time.Instant
 
+/**
+ * One member's attendance at one rehearsal, keyed by `person_ensayo(person_id, ensayo_id)`.
+ *
+ * The row hangs off `person` and not off `"user"`: the member is who gets marked, and a
+ * login is only how that member signs in. Keying attendance by the login made the actor's
+ * id land in every row of a batch.
+ */
 @Entity
-@Table(name = "user_ensayo")
-class UserRehearsal {
+@Table(name = "person_ensayo")
+class PersonRehearsal {
     @EmbeddedId
-    lateinit var id: UserRehearsalId
+    lateinit var id: PersonRehearsalId
 
-    @MapsId("userId")
+    @MapsId("personId")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_user", nullable = false)
-    lateinit var user: User
+    @JoinColumn(name = "person_id", nullable = false)
+    lateinit var person: Person
 
     @MapsId("rehearsalId")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_ensayo", nullable = false)
+    @JoinColumn(name = "ensayo_id", nullable = false)
     lateinit var rehearsal: Rehearsal
 
     @Column(name = "register_at")
     var registerAt: Instant? = null
 
-    @ColumnDefault("'invited'")
+    @ColumnDefault("'INVITED'")
     @Enumerated(EnumType.STRING)
     @Type(EnumBdType.AttendanceUserType::class)
     @Column(name = "attendance", nullable = false, columnDefinition = "attendance")

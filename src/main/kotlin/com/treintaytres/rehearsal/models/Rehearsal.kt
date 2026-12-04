@@ -53,5 +53,5 @@ class Rehearsal {
         cascade = [CascadeType.REMOVE],
         orphanRemoval = true
     )
-    var users: MutableSet<UserRehearsal> = mutableSetOf()
+    var attendances: MutableSet<PersonRehearsal> = mutableSetOf()
 }

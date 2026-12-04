@@ -17,9 +17,9 @@ data class RehearsalResponseDto(
     @param:JsonSerialize(using = PgPointSerializer::class)
     val location: PGpoint,
     val state: State,
-    val musicians: List<User>
+    val musicians: List<Member>
 ) {
-    data class User(
+    data class Member(
         val id: Long,
         val name: String,
         val attendance: Attendance,
