@@ -36,6 +36,15 @@ class Person {
     @Column(name = "federated", nullable = false)
     var federated: Boolean = false
 
+    /**
+     * The member's photo, as a path relative to the configured storage root — never a URL.
+     *
+     * NULL is the only representation of "no photo": the profile answers with a 404 instead
+     * of a placeholder, so nothing has to invent a default image.
+     */
+    @Column(name = "photo_url", length = Integer.MAX_VALUE)
+    var photoUrl: String? = null
+
     @OneToOne(mappedBy = "person")
     var user: User? = null
 
