@@ -101,11 +101,27 @@ class RehearsalServiceImpl(
         )
     }
 
+    /**
+     * Deletes the rehearsal and every attendance row it owns.
+     *
+     * The rows cannot be reached through `Rehearsal.attendances`: creation writes them through
+     * the repository, so in the persistence context that created the rehearsal that collection
+     * is an initialized empty set while the rows are already in the database. Marking the
+     * rehearsal deleted with those rows still managed makes Hibernate's pre-flush
+     * transient-reference check reject the flush, because a managed `PersonRehearsal` then
+     * points at a deleted `Rehearsal` across a foreign key that does not cascade in the
+     * database. Removing the rows first, as entities, fixes the order: they leave the context
+     * before the rehearsal does, and the result is the same whether the rehearsal was created
+     * here, loaded here or created by a previous context.
+     */
+    @Transactional
     override fun delete(id: Long) {
 
-        if(!rehearsalRepository.existsById(id)) throw EntityNotFoundException()
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { EntityNotFoundException() }
 
-        rehearsalRepository.deleteById(id)
+        personRehearsalRepository.deleteAll(personRehearsalRepository.findAllByRehearsalId(id))
+
+        rehearsalRepository.delete(rehearsal)
     }
 
     override fun list(): List<PersonRehearsalResponseDto> {

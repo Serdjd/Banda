@@ -72,6 +72,9 @@ class MemberProfileEndpointsTest {
         // and nothing about the link order may show through.
         plays(PERSON_WITH_STATS, INSTRUMENT_B)
         plays(PERSON_WITH_STATS, INSTRUMENT_A)
+        // The primary is the lowest id's *opposite*, so the flag cannot be passed by the
+        // order of the join rows, by the name order or by the lowest id: it is the column.
+        primaryInstrument(PERSON_WITH_STATS, INSTRUMENT_B)
 
         actor(USER_SELF, "self@profile.test", Role.MUSICIAN, PERSON_WITH_STATS)
         actor(USER_COLLEAGUE, "colleague@profile.test", Role.MUSICIAN, PERSON_COLLEAGUE)
@@ -120,7 +123,7 @@ class MemberProfileEndpointsTest {
         authenticateAs(USER_ADMIN, null, Role.ADMIN)
 
         val expected = """
-            {"id":980101,"fullName":"Ana Dos Años","photoUrl":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":["Instrumento de prueba A","Instrumento de prueba B"],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1}]}
+            {"id":980101,"fullName":"Ana Dos Años","photoUrl":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1}]}
         """.trimIndent()
 
         assertEquals(
@@ -174,14 +177,26 @@ class MemberProfileEndpointsTest {
     }
 
     @Test
-    fun `the profile carries the section and the played instrument names`() {
+    fun `the profile carries the section and each played instrument with its id, name and primary flag`() {
         authenticateAs(USER_SELF, PERSON_WITH_STATS, Role.MUSICIAN)
 
         val profile = bodyOf(performGet("/members/{id}/profile", PERSON_WITH_STATS), 200)
 
         assertEquals("Sección de Cuerda", profile.get("section").asText(), "a person belongs to exactly one section")
-        val instruments = profile.get("playedInstruments").map { it.asText() }
-        assertEquals(listOf("Instrumento de prueba A", "Instrumento de prueba B"), instruments)
+
+        val instruments = profile.get("playedInstruments")
+        assertEquals(2, instruments.size(), "both played instruments are reported: $instruments")
+        assertEquals(
+            listOf(
+                Triple(INSTRUMENT_A, "Instrumento de prueba A", false),
+                Triple(INSTRUMENT_B, "Instrumento de prueba B", true)
+            ),
+            instruments.map {
+                Triple(it.get("id").asLong(), it.get("name").asText(), it.get("primary").asBoolean())
+            },
+            "an id to send back, a name to render and exactly one flag: $instruments"
+        )
+        assertEquals(1, instruments.count { it.get("primary").asBoolean() }, "exactly one instrument is primary")
     }
 
     @Test
@@ -317,6 +332,12 @@ class MemberProfileEndpointsTest {
         jdbc.update(
             "INSERT INTO person_played_instrument_type (person_id, played_instrument_type_id) VALUES (?, ?)",
             personId, instrumentId
+        )
+
+    private fun primaryInstrument(personId: Long, instrumentId: Long) =
+        jdbc.update(
+            "UPDATE person SET primary_played_instrument_type_id = ? WHERE id = ?",
+            instrumentId, personId
         )
 
     private fun actor(userId: Long, email: String, role: Role, personId: Long?) =

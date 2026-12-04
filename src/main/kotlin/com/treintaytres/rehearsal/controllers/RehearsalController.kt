@@ -58,7 +58,13 @@ class RehearsalController(
     @GetMapping
     fun list(): List<PersonRehearsalResponseDto> = rehearsalService.list()
 
-    @GetMapping("/{id}/users")
+    /**
+     * The members a rehearsal convoked, and with `excluded=true` the members it did not.
+     *
+     * Both carry people — id, name and, for the convoked ones, their attendance — so the route
+     * is named after members, the same word the `members` endpoints already use for a person.
+     */
+    @GetMapping("/{id}/members")
     fun listPersons(
         @PathVariable id: Long,
         @RequestParam(required = false, defaultValue = "false") excluded: Boolean
