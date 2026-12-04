@@ -1,9 +1,9 @@
 package com.treintaytres.rehearsal.services
 
-import com.treintaytres.rehearsal.dtos.requests.TakeAttendanceRequestDto
-import com.treintaytres.rehearsal.dtos.requests.UpdateAttendanceRequestDto
+import com.treintaytres.auth.exceptions.InvalidRequestException
+import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
+import com.treintaytres.rehearsal.models.Attendance
 import com.treintaytres.rehearsal.models.PersonRehearsalId
-import com.treintaytres.rehearsal.models.Rehearsal
 import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
 import com.treintaytres.shared.utils.currentUser
@@ -25,60 +25,131 @@ class PersonRehearsalServiceImpl(
      *
      * The submitted id is the member's person id, never the actor's: marking three members
      * must change exactly those three rows and leave every other row, the actor's included,
-     * untouched. A member without a row here was never convoked: the batch is refused whole.
+     * untouched. A member who was not convoked has no row, and none is created for them: the
+     * submission is rejected naming them, because a rehearsal's convocation is not something
+     * a marking request may extend.
+     *
+     * Every check runs before the first write, so a rejected batch leaves the rehearsal
+     * exactly as it found it.
      */
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
     @Transactional
-    override fun takeAttendance(takeAttendance: TakeAttendanceRequestDto) {
+    override fun takeAttendance(rehearsalId: Long, attendance: List<AttendanceMarkRequestDto>) {
 
-        val rehearsal = rehearsalRepository.findById(takeAttendance.id).orElseThrow { EntityNotFoundException("Rehearsal with id ${takeAttendance.id} not found") }
+        requireMarkerOf(rehearsalId)
 
-        requireMarkerOf(rehearsal)
+        if (attendance.isEmpty()) throw InvalidRequestException("No attendance was submitted")
 
-        val submitted = takeAttendance.users.map { entry ->
-            entry to PersonRehearsalId().apply {
-                personId = entry.id
-                rehearsalId = takeAttendance.id
-            }
+        // An organiser records reality: whether a member confirmed or denied is the member's
+        // own answer, not something to write on their behalf.
+        val rejected = attendance.map { it.attendance }.filterNot { it in ORGANISER_RECORD }.distinct()
+        if (rejected.isNotEmpty()) {
+            throw InvalidRequestException(
+                "Only ${ORGANISER_RECORD.joinToString(" and ") { it.name }} may be recorded; " +
+                    "received ${rejected.joinToString(", ") { it.name }}"
+            )
         }
 
-        val rehearsals = personRehearsalRepository
-            .findAllById(submitted.map { it.second })
-            .associateBy { it.id }
+        // Contradictory input (the same member twice with different outcomes) is reported
+        // instead of resolved arbitrarily by whichever entry happens to be saved last.
+        val repeated = attendance.groupingBy { it.personId }.eachCount().filterValues { it > 1 }.keys
+        if (repeated.isNotEmpty()) {
+            val label = if (repeated.size == 1) "id" else "ids"
+            throw InvalidRequestException("Person $label ${repeated.sorted().joinToString(", ")} submitted more than once")
+        }
 
-        val notConvoked = submitted.filterNot { rehearsals.containsKey(it.second) }.map { it.first.id }.sorted()
-        if (notConvoked.isNotEmpty()) throw EntityNotFoundException("Not convoked to rehearsal ${takeAttendance.id}: person ids ${notConvoked.joinToString(", ")}")
+        val rows = personRehearsalRepository
+            .findAllById(
+                attendance.map { entry ->
+                    PersonRehearsalId().also {
+                        it.personId = entry.personId
+                        it.rehearsalId = rehearsalId
+                    }
+                }
+            )
+            .associateBy { it.id.personId }
+
+        val notConvoked = attendance.map { it.personId }.filterNot { it in rows }
+        if (notConvoked.isNotEmpty()) throw InvalidRequestException(notConvokedMessage(rehearsalId, notConvoked))
 
         personRehearsalRepository.saveAll(
-            submitted.map { (entry, id) -> rehearsals.getValue(id).apply { attendance = entry.attendance } }
+            attendance.map { entry ->
+                rows.getValue(entry.personId).apply { this.attendance = entry.attendance }
+            }
         )
     }
 
-    /** `ADMIN` marks any rehearsal; `GROUP_LEADER` only one that convokes their own section. */
-    private fun requireMarkerOf(rehearsal: Rehearsal) {
+    /**
+     * A member's own answer: `CONFIRMED` or `DENIED`, on their own row only.
+     *
+     * `ATTENDED` and `MISSES` are refused here because they are the organiser's record of
+     * what actually happened; a member claiming one would be answering a question that is
+     * not theirs. A caller with no person has no row to answer for, and a rehearsal the
+     * caller was not convoked to has no row either: one is a rejected request, the other is
+     * an absent resource.
+     */
+    @Transactional
+    override fun respond(rehearsalId: Long, attendance: Attendance) {
+
+        if (attendance !in MEMBER_RESPONSE) {
+            throw InvalidRequestException(
+                "A member may only answer ${MEMBER_RESPONSE.joinToString(" or ") { it.name }}; " +
+                    "${attendance.name} is the organiser's record of what happened"
+            )
+        }
+
+        val person = currentUser().personOrNull()
+            ?: throw InvalidRequestException(
+                "The authenticated user has no linked person, so there is no attendance to answer for"
+            )
+
+        val row = personRehearsalRepository.findPersonRehearsalById(
+            PersonRehearsalId().also {
+                it.personId = person.id
+                it.rehearsalId = rehearsalId
+            }
+        ) ?: throw EntityNotFoundException("Person ${person.id} is not convoked to rehearsal $rehearsalId")
+
+        // `register_at` keeps whatever the row already carries: answering a rehearsal is not
+        // a new registration, and this task does not decide its semantics.
+        row.attendance = attendance
+
+        personRehearsalRepository.save(row)
+    }
+
+    /**
+     * `ADMIN` marks any rehearsal; `GROUP_LEADER` only one that convokes their own section, so a
+     * leader from one section cannot change another section's attendance.
+     */
+    private fun requireMarkerOf(rehearsalId: Long) {
+        val rehearsal = rehearsalRepository.findById(rehearsalId)
+            .orElseThrow { EntityNotFoundException("Rehearsal with id $rehearsalId not found") }
+
         val actor = currentUser()
         if (actor.role == Role.ADMIN) return
 
         val section = actor.personOrNull()?.group?.id
             ?: throw AccessDeniedException("The caller has no member profile")
         if (rehearsal.groups.none { it.id == section }) {
-            throw AccessDeniedException("Rehearsal ${rehearsal.id} does not convoke the caller's section")
+            throw AccessDeniedException("Rehearsal $rehearsalId does not convoke the caller's section")
         }
     }
 
-    override fun updateAttendance(updateAttendance: UpdateAttendanceRequestDto) {
-        val memberId = currentUser().personOrNull()?.id ?: throw EntityNotFoundException()
-
-        val id = PersonRehearsalId().apply {
-            personId = memberId
-            rehearsalId = updateAttendance.rehearsalId
+    /**
+     * Names everyone who has no row: a batch that silently skipped them would report success
+     * for members it never marked.
+     */
+    private fun notConvokedMessage(rehearsalId: Long, personIds: List<Long>): String {
+        val distinct = personIds.distinct().sorted().joinToString(", ")
+        return if (personIds.distinct().size == 1) {
+            "Person $distinct is not convoked to rehearsal $rehearsalId"
+        } else {
+            "Persons $distinct are not convoked to rehearsal $rehearsalId"
         }
+    }
 
-        val personRehearsal = personRehearsalRepository.findPersonRehearsalById(id)
-            ?: throw EntityNotFoundException()
-
-        personRehearsal.attendance = updateAttendance.attendance
-
-        personRehearsalRepository.save(personRehearsal)
+    private companion object {
+        val ORGANISER_RECORD = setOf(Attendance.ATTENDED, Attendance.MISSES)
+        val MEMBER_RESPONSE = setOf(Attendance.CONFIRMED, Attendance.DENIED)
     }
 }

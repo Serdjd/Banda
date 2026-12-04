@@ -1,37 +1,53 @@
 package com.treintaytres.rehearsal.controllers
 
-import com.treintaytres.rehearsal.dtos.requests.TakeAttendanceRequestDto
-import com.treintaytres.rehearsal.dtos.requests.UpdateAttendanceRequestDto
+import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
+import com.treintaytres.rehearsal.dtos.requests.AttendanceResponseRequestDto
 import com.treintaytres.rehearsal.services.PersonRehearsalService
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
+/**
+ * The two ways attendance changes, and who may use each.
+ *
+ * `PUT /rehearsals/{id}/attendance` is the organiser recording what happened, one entry per
+ * `personId`; `PUT /rehearsals/{id}/response` is a member answering for their own row. The
+ * rehearsal is a path segment in both, so a body can never name a different rehearsal than
+ * the one being written.
+ */
 @RestController
-@RequestMapping("/rehearsals/users")
+@RequestMapping("/rehearsals")
 class PersonRehearsalController(
     private val personRehearsalService: PersonRehearsalService
 ) {
-    @PutMapping("/takeAttendance")
+    @PutMapping("/{id}/attendance")
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
-    fun takeAttendance(@RequestBody takeAttendanceRequestDto: TakeAttendanceRequestDto): ResponseEntity<String> {
+    fun takeAttendance(
+        @PathVariable id: Long,
+        @RequestBody attendance: List<AttendanceMarkRequestDto>
+    ): ResponseEntity<String> {
 
-        personRehearsalService.takeAttendance(takeAttendanceRequestDto)
+        personRehearsalService.takeAttendance(id, attendance)
 
-        return ResponseEntity.ok("Take Attendance Successfully")
+        return ResponseEntity.ok("Attendance recorded")
     }
 
     /**
-     * A member answers for their own row only, so this needs no role.
+     * A member answers for their own row only, so this needs no role: the service resolves
+     * the caller from the authenticated user and writes nothing else.
      */
-    @PutMapping
-    fun updateAttendance(@RequestBody updateAttendanceRequestDto: UpdateAttendanceRequestDto): ResponseEntity<String> {
+    @PutMapping("/{id}/response")
+    fun respond(
+        @PathVariable id: Long,
+        @RequestBody request: AttendanceResponseRequestDto
+    ): ResponseEntity<String> {
 
-        personRehearsalService.updateAttendance(updateAttendanceRequestDto)
+        personRehearsalService.respond(id, request.attendance)
 
-        return ResponseEntity.ok("Attendance Updated")
+        return ResponseEntity.ok("Response recorded")
     }
 }
