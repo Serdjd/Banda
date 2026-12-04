@@ -14,6 +14,7 @@ import com.treintaytres.user.repositories.UserRepository
 import com.treintaytres.user.models.PlayedInstrumentType
 import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -236,6 +237,87 @@ class AuthenticationServiceTest {
         }
         Mockito.verify(personRepository, Mockito.never()).save(Mockito.any(Person::class.java))
         Mockito.verify(tokenService, Mockito.never()).consumeToken(13L, 21L)
+    }
+
+    /**
+     * S10: whoever plays an instrument has one primary, so registration and `V5`'s backfill must
+     * agree on the rule. Neither assertion below can be satisfied by lookup order: the mock
+     * answers in descending id order on purpose.
+     */
+    @Test
+    fun `signup names the lowest played instrument id as the primary instrument`() {
+        val altoSaxophone = PlayedInstrumentType().apply { id = 31L; name = "Alto saxophone" }
+        val clarinet = PlayedInstrumentType().apply { id = 32L; name = "Clarinet" }
+
+        val registered = registeredPerson(listOf(clarinet, altoSaxophone), setOf(31L, 32L))
+
+        assertEquals(
+            31L,
+            registered.primaryPlayedInstrumentType?.id,
+            "V5's rule is the lowest played_instrument_type_id; registration must apply the same one"
+        )
+        assertEquals(setOf(31L, 32L), registered.playedInstrumentTypes.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `signup with no played instruments leaves the primary instrument unset`() {
+        val registered = registeredPerson(emptyList(), emptySet())
+
+        assertEquals(emptySet<Long>(), registered.playedInstrumentTypes.map { it.id }.toSet())
+        assertNull(
+            registered.primaryPlayedInstrumentType,
+            "a member who plays nothing has no instrument to name; NULL is the only honest answer"
+        )
+    }
+
+    private fun registeredPerson(
+        availableTypes: List<PlayedInstrumentType>,
+        requestedIds: Set<Long>
+    ): Person {
+        val playedInstrumentTypeRepository = Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+        Mockito.`when`(playedInstrumentTypeRepository.findAllById(requestedIds)).thenReturn(availableTypes)
+        val personRepository = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(personRepository.save(Mockito.any(Person::class.java)))
+            .thenAnswer { invocation -> invocation.getArgument<Person>(0) }
+        val userRepository = Mockito.mock(UserRepository::class.java)
+        Mockito.`when`(userRepository.save(Mockito.any(User::class.java)))
+            .thenAnswer { invocation -> invocation.getArgument<User>(0).apply { id = 21L } }
+        val passwordEncoder = Mockito.mock(PasswordEncoder::class.java)
+        Mockito.`when`(passwordEncoder.encode("plain-password")).thenReturn("encoded-password")
+        val refreshTokenRepository = Mockito.mock(RefreshTokenRepository::class.java)
+        Mockito.`when`(refreshTokenRepository.save(Mockito.any(RefreshToken::class.java)))
+            .thenAnswer { invocation -> invocation.getArgument<RefreshToken>(0) }
+        val service = AuthenticationService(
+            userRepository,
+            personRepository,
+            passwordEncoder,
+            Mockito.mock(AuthenticationManager::class.java),
+            RefreshTokenService(refreshTokenRepository),
+            Mockito.mock(TokenService::class.java),
+            playedInstrumentTypeRepository
+        )
+        val invitation = Token().apply {
+            id = 13L
+            group = Group().apply { id = 7L; name = "Clarinet section" }
+            inviteeEmail = "musician@example.test"
+        }
+
+        service.signUp(
+            RegisterUserRequest(
+                email = "musician@example.test",
+                password = "plain-password",
+                username = "Ana",
+                surnames = "García",
+                invitationToken = "one-time-token",
+                phone = "1234567890",
+                playedInstrumentTypeIds = requestedIds
+            ),
+            invitation
+        )
+
+        val captor = ArgumentCaptor.forClass(Person::class.java)
+        Mockito.verify(personRepository).save(captor.capture())
+        return captor.value
     }
 
     private fun createService(

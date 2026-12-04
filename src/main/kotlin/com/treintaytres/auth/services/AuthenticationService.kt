@@ -56,6 +56,13 @@ class AuthenticationService(
                 this.group = group
                 this.phone = phone
                 this.playedInstrumentTypes = playedInstrumentTypes.toMutableSet()
+                // S10: whoever plays an instrument has one primary, and `V5`'s backfill rule —
+                // the lowest `played_instrument_type_id` of the member's own instruments — is the
+                // only choice that is stable, total and independent of row order, so registration
+                // applies the same rule instead of opening a second one. `V5` cannot cover this
+                // row: it ran before the member existed. A member who plays nothing keeps NULL,
+                // because there is no instrument to name and inventing one would be a lie.
+                this.primaryPlayedInstrumentType = playedInstrumentTypes.minByOrNull { it.id }
             }
         )
         val user = User().apply {
