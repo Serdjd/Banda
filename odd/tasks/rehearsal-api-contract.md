@@ -201,3 +201,10 @@ L10 — Schema delta for the client, version `1.2.0` (was `1.1.0`; the bump mark
 - Behaviour the client can now rely on: marking never erases an answer and answering never erases a mark, in either order; the leader can return a mark to `PENDING`; a member can return their answer to `INVITED` (withdraw).
 - One lost detail, stated so the client does not promise it: a request that sends a value outside an enum is now a 400 from the body parser (`description: The request body is missing or unreadable`) instead of the old per-value refusal message. The enums are the contract.
 - A caller with no linked person still gets 400 (`The authenticated user has no linked person…`), not 404: that behaviour predates this change and is pinned by a test.
+
+L11 — Independent verification of S8-S10: all three met (14 probes green, document regenerated and diffed, 347 tests green, no regression in the earlier five commits). Two findings acted on and two accepted:
+- Acted on: `V7` renamed the legacy column but kept its `DEFAULT 'INVITED'`, so a row written after the split was stamped with a legacy value that never existed. `V8__drop_legacy_attendance_default.sql` drops it, and `V7MemberResponseMigrationTest` now asserts the real column has no default.
+- Acted on: the document is regenerated as `1.2.0` rather than reusing `1.1.0`, because `AttendanceResponseRequestDto.attendance → response` is a breaking rename.
+- Accepted: a body that still sends the old `attendance` field on `respond` is answered 200 with the field ignored (Jackson's default), not 400; L10 declares the rename breaking, so the client must regenerate.
+- Accepted: `PersonRehearsalResponseDto.response/attendance` stay plain `string` in the document (a JPQL projection casts them), while `Member` carries the enums. Pre-existing for `attendance`, not introduced here.
+- Accepted: `V7`'s `RENAME COLUMN` has no idempotency guard. Flyway applies it once, which is the rule every file in this repository follows; editing an applied migration is what breaks the checksum, so the follow-up went into `V8`.

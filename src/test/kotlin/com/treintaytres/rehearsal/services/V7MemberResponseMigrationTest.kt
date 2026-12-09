@@ -183,6 +183,23 @@ class V7MemberResponseMigrationTest {
         assertEquals("YES", columns.getValue("attendance_legacy").nullable)
     }
 
+    @Test
+    fun `the legacy column carries no default, so a new row records no legacy value`() {
+        // `V7` renamed the column and dropped its NOT NULL; the DEFAULT survived the rename, so a
+        // row written afterwards was still stamped 'INVITED' — a value claiming the old schema had
+        // said something about a row it never saw. `V8` drops it.
+        assertEquals(
+            null,
+            jdbc.queryForObject(
+                "SELECT column_default FROM information_schema.columns " +
+                    "WHERE table_schema = 'public' AND table_name = 'person_ensayo' " +
+                    "AND column_name = 'attendance_legacy'",
+                String::class.java
+            ),
+            "attendance_legacy must keep only what the rows used to say"
+        )
+    }
+
     /**
      * Runs the migration file against the scratch schema.
      *
