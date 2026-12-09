@@ -12,9 +12,9 @@ class UserServiceImpl (
     private val userRepository: UserRepository
 ): UserService {
 
-    override fun allUsers(): List<User> {
-        return userRepository.findAll().toList()
-    }
+    @Transactional(readOnly = true)
+    override fun allUsers(): List<UserProfileResponse> =
+        userRepository.findAllWithPerson().map { it.toProfile() }
 
     /**
      * The caller's own profile, including the three facts the sheet decides with: the role, the
@@ -27,12 +27,22 @@ class UserServiceImpl (
     override fun profile(userId: Long): UserProfileResponse {
         val user = userRepository.findByIdWithPerson(userId)
             ?: throw EntityNotFoundException("User with id $userId not found")
-        val person = user.personOrNull()
+        return user.toProfile()
+    }
+
+    /**
+     * One login as the client reads it.
+     *
+     * `name` falls back to the email for an account nobody linked to a person yet: that account
+     * exists, and answering no name at all would make the staff list show a blank row.
+     */
+    private fun User.toProfile(): UserProfileResponse {
+        val person = personOrNull()
         return UserProfileResponse(
-            id = user.id ?: throw IllegalStateException("User with id $userId has no identifier"),
-            name = person?.fullName?.takeIf(String::isNotBlank) ?: user.email.orEmpty(),
-            email = user.email ?: throw IllegalStateException("User with id $userId has no email"),
-            role = user.role,
+            id = id ?: throw IllegalStateException("User has no identifier"),
+            name = person?.fullName?.takeIf(String::isNotBlank) ?: email.orEmpty(),
+            email = email ?: throw IllegalStateException("User $id has no email"),
+            role = role,
             personId = person?.id,
             groupId = person?.group?.id
         )

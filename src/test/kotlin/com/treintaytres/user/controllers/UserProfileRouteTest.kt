@@ -29,8 +29,8 @@ import java.util.TreeSet
  *
  * The sheet is put in read-only mode for a musician and only the leader of a convoked section
  * may mark, so the profile has to say the role, the person and the section — the same three
- * facts `takeAttendance` checks. `GET /users/` keeps the shape it had: this change adds to the
- * caller's own profile, it does not reshape the staff list.
+ * facts `takeAttendance` checks. The staff list answers the same shape, because a screen that
+ * lists people needs the same three facts without one profile request per row.
  */
 @SpringBootTest
 @Transactional
@@ -55,6 +55,7 @@ class UserProfileRouteTest {
         login(ADMIN_LOGIN, "profile-admin@profile.test", "ADMIN", ADMIN_PERSON)
         login(LEADER_LOGIN, "profile-leader@profile.test", "GROUP_LEADER", LEADER_PERSON)
         login(MUSICIAN_LOGIN, "profile-musician@profile.test", "MUSICIAN", MUSICIAN_PERSON)
+        login(ORPHAN_LOGIN, "profile-nobody@profile.test", "MUSICIAN", null)
 
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
@@ -136,25 +137,48 @@ class UserProfileRouteTest {
     }
 
     /**
-     * S12 adds to the caller's own profile; it does not reshape the staff list.
+     * The staff list answers people, not entities.
      *
-     * `GET /users/` answers the `User` entity list, and serialising that list has been failing
-     * on this mapping before this change: `User.person` is a lazy one-to-one that the mapping
-     * leaves uninitialised, so Jackson throws on the first stored login. That failure is
-     * observed here, not introduced here — the same request answers the same 500 with the code
-     * of the previous commit — and this change neither fixes nor worsens it. The check pins it
-     * so a future change to the staff list cannot claim to have kept it.
+     * It failed on every request before this: `User.person` is a lazy `lateinit` that nobody
+     * initialises for an account with no linked person, and the entity graph nests `person` and
+     * `Person.user` forever. It now answers the profile shape, so a screen reads the role of
+     * everybody without one profile request per row.
      */
     @Test
-    fun `the staff list is left exactly as it was`() {
+    fun `the staff list answers every login in the profile shape`() {
         authenticate(ADMIN_LOGIN, Role.ADMIN)
 
-        val result = mvc.perform(get("/users/")).andReturn()
+        val result = mvc.perform(get("/users/")).andExpect(status().isOk).andReturn()
+        val rows = jacksonObjectMapper().readTree(result.response.contentAsString)
 
+        // The suite shares one database, so other logins may exist: the check is that every row
+        // this test seeded is answered, not that nothing else is.
+        assertTrue(
+            rows.map { row -> row.get("id").asLong() }.toSet()
+                .containsAll(setOf(ADMIN_LOGIN, LEADER_LOGIN, MUSICIAN_LOGIN, ORPHAN_LOGIN)),
+            "every stored login, the one nobody linked to a person included"
+        )
+        rows.forEach { row ->
+            assertEquals(
+                setOf("id", "name", "email", "role", "personId", "groupId"),
+                fieldNames(row),
+                "the staff list speaks the same shape as the caller's own profile"
+            )
+        }
+
+        val leader = rows.single { row -> row.get("id").asLong() == LEADER_LOGIN }
+        assertEquals("GROUP_LEADER", leader.get("role").asText())
+        assertEquals(LEADER_PERSON, leader.get("personId").asLong())
+        assertEquals(SECTION, leader.get("groupId").asLong())
+
+        val orphan = rows.single { row -> row.get("id").asLong() == ORPHAN_LOGIN }
+        assertEquals("MUSICIAN", orphan.get("role").asText())
+        assertTrue(orphan.get("personId").isNull, "an account with no person has no person id")
+        assertTrue(orphan.get("groupId").isNull, "and no section")
         assertEquals(
-            500,
-            result.response.status,
-            "the pre-existing failure of the entity list, unchanged by the profile fields"
+            orphan.get("email").asText(),
+            orphan.get("name").asText(),
+            "a login nobody linked to a person is named by its email instead of a blank row"
         )
     }
 
@@ -216,6 +240,7 @@ class UserProfileRouteTest {
         const val ADMIN_LOGIN = 977_001L
         const val LEADER_LOGIN = 977_002L
         const val MUSICIAN_LOGIN = 977_003L
+        const val ORPHAN_LOGIN = 977_004L
         const val NO_PERSON_LOGIN = 977_004L
     }
 }
