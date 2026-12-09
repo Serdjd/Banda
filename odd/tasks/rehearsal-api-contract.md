@@ -208,3 +208,53 @@ L11 — Independent verification of S8-S10: all three met (14 probes green, docu
 - Accepted: a body that still sends the old `attendance` field on `respond` is answered 200 with the field ignored (Jackson's default), not 400; L10 declares the rename breaking, so the client must regenerate.
 - Accepted: `PersonRehearsalResponseDto.response/attendance` stay plain `string` in the document (a JPQL projection casts them), while `Member` carries the enums. Pre-existing for `attendance`, not introduced here.
 - Accepted: `V7`'s `RENAME COLUMN` has no idempotency guard. Flyway applies it once, which is the rule every file in this repository follows; editing an applied migration is what breaks the checksum, so the follow-up went into `V8`.
+
+## Specs (third request)
+
+### S11 — The listing's scope is stated and usable
+Acceptance: `GET /rehearsals` answers every rehearsal to `ADMIN` and `GROUP_LEADER`, and only the ones the caller's person is convoked to for `MUSICIAN`. Today it answers the caller's own convocations for everybody, so a leader whose section was not convoked sees an empty month and cannot run the sheet. No information is protected by the old filter: any authenticated user can already read any rehearsal's detail and members. A caller with no linked person still answers an empty list instead of failing.
+Checks: a leader outside the convocation sees the rehearsal and can read it; a musician sees only their own; an account with no person gets `[]`.
+
+### S12 — The caller can be identified
+Acceptance: `GET /users/me` answers `{id, name, email, role, personId, groupId}`. `role` is `ADMIN | GROUP_LEADER | MUSICIAN`; `personId` is the linked `person` or `null`; `groupId` is that person's section or `null`. With those three the client computes `mayMark = role == ADMIN || (role == GROUP_LEADER && groupId != null && rehearsal.groupIds.contains(groupId))`, which is exactly what `takeAttendance` enforces.
+Checks: each of the three roles is answered as stored; an account with no person answers `personId: null` and `groupId: null`; `GET /users/` keeps its shape.
+
+### S13 — The point is documented as the two numbers it is
+Acceptance: the generated document types `PGpoint` as `{x: number(double), y: number(double)}` with both required, instead of the class's own `isNull`/`value`/`type`/`location`. The description states that `x` is the **longitude** and `y` the **latitude** (the value is built as `PGpoint(longitude, latitude)` and PostgreSQL stores `(x, y)`), and that omitting `point` or sending `null` means "no coordinates" — a body sending `{"isNull": true}` is rejected by the deserializer, which requires `x` and `y`.
+Checks: the document carries the two properties and the description; `{"isNull": true}` answers 400; `null` and an omitted field both store no point.
+
+### S14 — One read draws the month
+Acceptance: `PersonRehearsalResponseDto` gains `convoked` (rows the rehearsal has), `marked` (rows whose mark is not `PENDING`) and `attendanceRecorded` (`marked > 0`), so the client knows which finished rehearsals still have no attendance registered without one detail read per rehearsal. The counts are per rehearsal, not per caller, and are read for the whole listing in one grouped query.
+Checks: a rehearsal with three convoked and two marked answers `convoked: 3, marked: 2, attendanceRecorded: true`; a rehearsal with three convoked and none marked answers `marked: 0, attendanceRecorded: false`; the listing issues no per-rehearsal query.
+
+## Tasks (third request)
+
+| ID | Spec | Route | Commit |
+| --- | --- | --- | --- |
+| T13 | S11, S14 — listing scope and counts | worker | the code commit (`feat(rehearsal): scope the month, identify the caller`) |
+| T14 | S12 — `GET /users/me` identity | worker | the code commit |
+| T15 | S13 — `PGpoint` documented | worker | the code commit |
+| T16 | Regenerate the document as 1.3.0 and the delta | parent | the document commit |
+
+L12 — Third request received from the `vdc_react` session (2026-12-09), verbatim in its five points:
+> 1) SEXTA, YA PEDIDA: SEPARAR RESPUESTA Y ASISTENCIA. Sigue igual: `Member.attendance` y `AttendanceMarkRequestDto.attendance` comparten un solo enum de cinco valores, así que marcar `ATTENDED` borra el `CONFIRMED`. El owner lo pidió explícitamente («control de lo que dijo que iba a hacer y lo que terminó haciendo»). ¿Está en tu rama y el mensaje cruzó, o falta implementarlo? Con que me digas cuál de las dos, planifico.
+> 2) ALCANCE DE `GET /rehearsals`. La operación no trae descripción ni parámetros y devuelve `PersonRehearsalResponseDto[]`. ¿Un `ADMIN` o un `GROUP_LEADER` recibe **todos** los ensayos o solo aquellos a los que está convocado? Si es solo lo suyo, un líder que no pertenece al grupo convocado ve el mes vacío y no puede llevar la asistencia. Decime cuál es la regla real; yo ya escribí la lectura para renderizar lo que venga, pero necesito saber si lo que viene es completo.
+> 3) QUIÉN ES QUIEN LLAMA: ROL Y PERSONA. `GET /users/me` devuelve `{id, name, email}` sin autoridades, y los roles solo aparecen en `GET /users/`, que lista a todo el mundo. Tampoco hay nada que ligue la cuenta con su `Person`. Consecuencia: la pantalla **no puede saber si quien mira es el líder** ni cuál de las filas de la nómina es la suya. Necesito una de estas dos, decime cuál preferís: a) `GET /users/me` devuelve además `role` (`ADMIN`/`GROUP_LEADER`/`MUSICIAN`) y `personId`; o b) el detalle del ensayo devuelve, para quien llama, `{myPersonId, mayMark}`. Sin esto la hoja no se puede poner en solo lectura para los músicos: hoy el front no tiene forma de decidirlo.
+> 4) SEMÁNTICA DEL PUNTO DE LA UBICACIÓN. `RehearsalLocationRequestDto.point` es `PGpoint | null` y `PGpoint` trae `x`, `y`, `isNull`, `value`, `type` y un `location` anidado deprecado. Dos preguntas concretas: a) ¿Cómo se expresa «sin coordenadas»: omitir `point`, mandar `point: null`, o `{isNull: true}`? b) ¿`x`/`y` son (latitud, longitud) o (longitud, latitud)? El botón abre la app de mapas del teléfono, así que invertirlos manda al líder al otro lado del mundo. Con el orden y la forma exacta me alcanza.
+> 5) EVITAR UN N+1 EN EL MES. Para saber qué ensayos del mes quedaron «sin cerrar» (finalizados y sin asistencia registrada), el front tiene que pedir `GET /rehearsals/{id}` por cada ensayo finalizado del mes, porque la fila del listado no dice si la asistencia está registrada. En un mes con diez ensayos son diez reads extra por render. ¿Podés agregar a `PersonRehearsalResponseDto` un campo tipo `attendanceRecorded` (o el conteo de marcas)? Con eso el mes se dibuja con un solo read.
+> Cuando puedas, mandame el `auth-openapi.yaml` actualizado con el delta de operationIds y schemas, como la vez pasada. El front está encolado detrás de las respuestas 1 y 3: son las dos que cambian la forma de la pantalla.
+
+L13 — Answer to point 1, before any new code: it is already implemented and delivered on the branch
+(`1f34100`, document `7aea352`, plus `fe0c43b`), and the regenerated document is `1.2.0`. The
+front's copy was `1.1.0`, so the two messages crossed; nothing is missing.
+
+L14 — Answers to the five points, and what changed for them:
+1. Already implemented and delivered before this message arrived: `1f34100` (code), `7aea352` (document 1.2.0), `fe0c43b` (legacy default). The front's copy was 1.1.0, so the two messages crossed. Nothing was missing.
+2. The real rule was "only what the caller's person is convoked to", for every role — which is why a leader saw an empty month. It is now S11: `ADMIN` and `GROUP_LEADER` read every rehearsal, `MUSICIAN` only their own. Nothing was protected by the old filter, because detail and members were already readable by any authenticated user.
+3. Chosen (a): `GET /users/me` answers `{id, name, email, role, personId, groupId}`. Option (b) would have made every screen ask a rehearsal to learn who is looking. `groupId` was added beyond the request because `mayMark` cannot be computed without it: `mayMark = role == ADMIN || (role == GROUP_LEADER && groupId != null && rehearsal.groupIds.contains(groupId))`, which is exactly what `takeAttendance` enforces.
+4. `point` is `{x, y}` and nothing else: omitting it or sending `null` means no coordinates, and `{"isNull": true}` answers 400 because the deserializer requires both numbers. `x` is the **longitude** and `y` the **latitude** — the venue is built as `PGpoint(longitude, latitude)`, so a Madrid venue is `{x: -3.7038, y: 40.4168}`. The document now types it that way instead of showing the driver's class.
+5. `PersonRehearsalResponseDto` gains `convoked`, `marked` and `attendanceRecorded`, read for the whole listing in one grouped query, so the month is one read.
+
+L15 — Found while implementing, not fixed, needs a decision:
+- `GET /users/` answers **500** today, before any of this work: serialising the `User` entity list hits `UninitializedPropertyAccessException` on `User.person` (`User.kt:60`). The front mentioned that route as the only place roles appeared, so it is worth its own task; it was left untouched because fixing it means inventing a response shape the request did not ask for.
+- The listing now answers `response`/`attendance` as `null` for a rehearsal the caller is not convoked to, instead of the worker's first version (`INVITED`/`PENDING`), which would have rendered "invited" badges for a month of rehearsals the caller was never invited to. Same principle as the migration: do not state a fact nobody recorded.
