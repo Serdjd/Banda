@@ -14,6 +14,11 @@ data class RehearsalUpdateResponseDto(
     /**
      * `retained` kept their row and their attendance, `removed` lost theirs, `invited` are new
      * and start in `INVITED`.
+     *
+     * `removed` counts everyone who is no longer convoked, and that includes a person added
+     * individually with `PUT /rehearsals/add/{id}` whose section the edit no longer convokes: the
+     * convoked set after an edit is exactly the union of the submitted sections, so an individual
+     * addition does not survive one. The client has to show that before it saves.
      */
     data class ConvocationRecount(
         val retained: Int,

@@ -107,3 +107,38 @@ L5 — Parent corrections after reviewing the delivered diff:
 - `RehearsalLocationResponse` gained `active`. The list returns retired venues so a leader can reopen one; without the flag the client could not filter them out of the picker.
 - `POST /rehearsals` on a taken slot now throws `InvalidRequestException` (400 with the message as `detail`) instead of a bare `Exception` (500). The create path is the one the client uses most, and a 500 there is a contract gap of exactly the kind request 5 named; `RehearsalConvocationTest` now pins the type as well as the message.
 - Slice boundaries and commits recorded in the Tasks section. `588a706` keeps the three new operations together because the planilla uses them as one flow.
+
+L6 — Operation ids the client must regenerate against (delta vs the vendored `1.0.0`):
+
+Renamed (7), same method and path, different id:
+
+| Method | Path | 1.0.0 | 1.1.0 |
+| --- | --- | --- | --- |
+| GET | `/rehearsals` | `list` | `listRehearsals` |
+| POST | `/rehearsals` | `create` | `createRehearsal` |
+| DELETE | `/rehearsals/{id}` | `delete` | `deleteRehearsal` |
+| PUT | `/rehearsals/add/{id}` | `addPersons` | `addRehearsalMembers` |
+| PUT | `/rehearsals/remove/{id}` | `removePersons` | `removeRehearsalMembers` |
+| GET | `/rehearsals/{id}/members` | `listPersons` | `listRehearsalMembers` |
+| PUT | `/rehearsals/{id}/response` | `respond` | `respondToRehearsal` |
+
+Added (6): `getRehearsal` (`GET /rehearsals/{id}`), `updateRehearsal` (`PUT /rehearsals/{id}`),
+`updateRehearsalState` (`PUT /rehearsals/{id}/state`), `listRehearsalLocations`
+(`GET /rehearsal-locations`), `createRehearsalLocation` (`POST /rehearsal-locations`),
+`updateRehearsalLocation` (`PUT /rehearsal-locations/{id}`).
+Unchanged: `takeAttendance`. Removed: none. Every other operation keeps the id it had.
+Totals: 45 paths → 48, 62 operation ids → 68.
+
+L7 — Known behaviour the client has to show, found by the independent verifier:
+- An edit reconciles the convocation against the sections, so a person added individually with
+  `PUT /rehearsals/add/{id}` who belongs to no convoked section is **removed by the next edit**,
+  with their mark. That is the owner's rule taken literally ("the convoked set is exactly the
+  union of the sections"), and it is invisible in the `retained/removed/invited` preview unless
+  the client compares against the people it knows. Documented in `RehearsalUpdateResponseDto`.
+- Venue names are compared case-insensitively in the service while the unique index is
+  case-sensitive: two concurrent creations differing only in case could both persist. The
+  service rejects the sequential case, which is the one the UI produces.
+- `PUT /rehearsals/users` was unmapped and now resolves to `PUT /rehearsals/{id}`, answering 400
+  `Parameter 'id' must be a valid Long`. No operation was lost.
+- The generated YAML is not byte-reproducible: a regenerated document differs only in the
+  property order of the `User` schema.
