@@ -1,6 +1,9 @@
 package com.treintaytres.rehearsal.controllers
 
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
+import com.treintaytres.rehearsal.dtos.requests.RehearsalStateRequestDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
+import com.treintaytres.rehearsal.models.State
 import com.treintaytres.rehearsal.services.RehearsalService
 import com.treintaytres.user.models.Role
 import org.junit.jupiter.api.AfterEach
@@ -48,6 +51,8 @@ class RehearsalControllerAuthorizationTest {
         assertThrows(AccessDeniedException::class.java) { controller.addPersons(7L, setOf(3L)) }
         assertThrows(AccessDeniedException::class.java) { controller.removePersons(7L, setOf(3L)) }
         assertThrows(AccessDeniedException::class.java) { controller.delete(7L) }
+        assertThrows(AccessDeniedException::class.java) { controller.update(7L, request) }
+        assertThrows(AccessDeniedException::class.java) { controller.changeState(7L, stateRequest()) }
 
         Mockito.verifyNoInteractions(service)
     }
@@ -63,6 +68,8 @@ class RehearsalControllerAuthorizationTest {
             assertSentinelReaches { controller.addPersons(7L, setOf(3L)) }
             assertSentinelReaches { controller.removePersons(7L, setOf(3L)) }
             assertSentinelReaches { controller.delete(7L) }
+            assertSentinelReaches { controller.update(7L, request) }
+            assertSentinelReaches { controller.changeState(7L, stateRequest()) }
         }
     }
 
@@ -75,16 +82,30 @@ class RehearsalControllerAuthorizationTest {
 
     @Test
     fun `any authenticated user may read rehearsals`() {
+        val detail = RehearsalResponseDto(
+            id = 7L,
+            title = "Sectional",
+            comment = "",
+            date = Instant.parse("2026-01-10T18:00:00Z"),
+            duration = LocalTime.of(1, 0),
+            location = null,
+            state = State.SCHEDULED,
+            musicians = emptyList(),
+            groupIds = emptyList()
+        )
         Mockito.`when`(service.list()).thenReturn(emptyList())
         Mockito.`when`(service.listPersons(7L)).thenReturn(emptyList())
+        Mockito.`when`(service.detail(7L)).thenReturn(detail)
         listOf(Role.MUSICIAN, Role.GROUP_LEADER, Role.ADMIN).forEach { role ->
             authenticateAs(role)
 
             assertEquals(emptyList<Any>(), controller.list())
             assertEquals(emptyList<Any>(), controller.listPersons(7L, false))
+            assertEquals(detail, controller.detail(7L))
         }
         Mockito.verify(service, Mockito.times(3)).list()
         Mockito.verify(service, Mockito.times(3)).listPersons(7L)
+        Mockito.verify(service, Mockito.times(3)).detail(7L)
     }
 
     private fun stubSentinel(request: RehearsalRequestDto) {
@@ -92,12 +113,16 @@ class RehearsalControllerAuthorizationTest {
         Mockito.doThrow(IllegalArgumentException(SENTINEL)).`when`(service).addPersons(7L, setOf(3L))
         Mockito.doThrow(IllegalArgumentException(SENTINEL)).`when`(service).removePersons(7L, setOf(3L))
         Mockito.doThrow(IllegalArgumentException(SENTINEL)).`when`(service).delete(7L)
+        Mockito.doThrow(IllegalArgumentException(SENTINEL)).`when`(service).update(7L, request)
+        Mockito.doThrow(IllegalArgumentException(SENTINEL)).`when`(service).changeState(7L, State.IN_PROGRESS)
     }
 
     private fun assertSentinelReaches(call: () -> Unit) {
         val thrown = assertThrows(IllegalArgumentException::class.java) { call() }
         assertEquals(SENTINEL, thrown.message)
     }
+
+    private fun stateRequest() = RehearsalStateRequestDto(State.IN_PROGRESS)
 
     private fun request() = RehearsalRequestDto(
         title = "Sectional",

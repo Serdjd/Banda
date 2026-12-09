@@ -4,6 +4,8 @@ import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
 import com.treintaytres.rehearsal.dtos.responses.PersonRehearsalResponseDto
 import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalUpdateResponseDto
+import com.treintaytres.rehearsal.models.State
 
 interface RehearsalService {
 
@@ -12,6 +14,14 @@ interface RehearsalService {
     fun delete(id: Long)
 
     fun list(): List<PersonRehearsalResponseDto>
+
+    /** One rehearsal in full, for any authenticated reader. */
+    fun detail(id: Long): RehearsalResponseDto
+
+    /** Full replace: the submitted sections become the whole convocation. */
+    fun update(id: Long, rehearsalRequestDto: RehearsalRequestDto): RehearsalUpdateResponseDto
+
+    fun changeState(id: Long, state: State): RehearsalResponseDto
 
     fun listPersons(id: Long): List<RehearsalPersonResponse>
 

@@ -138,6 +138,9 @@ class RehearsalLocationReferenceTest {
             jdbc.queryForObject("SELECT location::text FROM ensayo WHERE id = ?", String::class.java, created.id),
             "the legacy point column is nullable now, so a new rehearsal stores no point at all"
         )
+
+        val detail = rehearsalService.detail(created.id)
+        assertNull(detail.location, "reading it back answers the same null venue")
     }
 
     private fun request(locationId: Long?) = RehearsalRequestDto(

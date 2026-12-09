@@ -1,9 +1,11 @@
 package com.treintaytres.rehearsal.controllers
 
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
+import com.treintaytres.rehearsal.dtos.requests.RehearsalStateRequestDto
 import com.treintaytres.rehearsal.dtos.responses.PersonRehearsalResponseDto
 import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalUpdateResponseDto
 import com.treintaytres.rehearsal.services.RehearsalService
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.ResponseEntity
@@ -66,6 +68,39 @@ class RehearsalController(
     @GetMapping
     @Operation(operationId = "listRehearsals")
     fun list(): List<PersonRehearsalResponseDto> = rehearsalService.list()
+
+    /**
+     * The full detail: every convoked person with their own attendance, and the sections the
+     * rehearsal was convoked over.
+     *
+     * Reading it needs no role: attendance is read by an organiser who is not the musician, and
+     * every authenticated user could already list rehearsals.
+     */
+    @GetMapping("/{id}")
+    @Operation(operationId = "getRehearsal")
+    fun detail(@PathVariable id: Long): RehearsalResponseDto = rehearsalService.detail(id)
+
+    /**
+     * Full replace of the editable fields, reconciling the convocation (S4).
+     *
+     * `state` and `createdBy` are not the client's to write here: the state moves through
+     * `PUT /rehearsals/{id}/state`, and whoever created the rehearsal did so once.
+     */
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
+    @Operation(operationId = "updateRehearsal")
+    fun update(
+        @PathVariable id: Long,
+        @RequestBody rehearsalRequestDto: RehearsalRequestDto
+    ): RehearsalUpdateResponseDto = rehearsalService.update(id, rehearsalRequestDto)
+
+    @PutMapping("/{id}/state")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
+    @Operation(operationId = "updateRehearsalState")
+    fun changeState(
+        @PathVariable id: Long,
+        @RequestBody request: RehearsalStateRequestDto
+    ): RehearsalResponseDto = rehearsalService.changeState(id, request.state)
 
     /**
      * The members a rehearsal convoked, and with `excluded=true` the members it did not.

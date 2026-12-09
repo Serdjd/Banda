@@ -7,10 +7,12 @@ import com.treintaytres.rehearsal.dtos.responses.PersonRehearsalResponseDto
 import com.treintaytres.rehearsal.dtos.responses.RehearsalLocationResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalUpdateResponseDto
 import com.treintaytres.rehearsal.models.PersonRehearsal
 import com.treintaytres.rehearsal.models.PersonRehearsalId
 import com.treintaytres.rehearsal.models.Rehearsal
 import com.treintaytres.rehearsal.models.RehearsalLocation
+import com.treintaytres.rehearsal.models.State
 import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
 import com.treintaytres.rehearsal.repository.RehearsalLocationRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
@@ -122,6 +124,112 @@ class RehearsalServiceImpl(
         // answers an empty list instead of failing the whole listing.
         val personId = currentUser().personOrNull()?.id ?: return emptyList()
         return personRehearsalRepository.findRehearsalsByPersonId(personId)
+    }
+
+    /**
+     * One rehearsal in full, for any authenticated reader.
+     *
+     * `musicians` is read from `person_ensayo`, so the organiser reopening the sheet sees every
+     * convoked person's own mark instead of their own row.
+     */
+    @Transactional(readOnly = true)
+    override fun detail(id: Long): RehearsalResponseDto {
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { rehearsalNotFound(id) }
+
+        return rehearsalResponse(rehearsal)
+    }
+
+    /**
+     * Replaces the editable fields and reconciles the convocation.
+     *
+     * The submitted sections are the whole convocation afterwards: a person who is still reachable
+     * keeps their row *and* their attendance, a person who is no longer reachable loses the row
+     * (and with it the mark, which is the owner's decision), and a newcomer starts in `INVITED`.
+     * `state` and `createdBy` are preserved, and nobody is notified: an edit is a correction, not
+     * a new invitation.
+     *
+     * Every check runs before the first write, and the recount is computed from the sets that
+     * were actually written, so a client cannot be told about a change that did not happen.
+     */
+    @Transactional
+    override fun update(id: Long, rehearsalRequestDto: RehearsalRequestDto): RehearsalUpdateResponseDto {
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { rehearsalNotFound(id) }
+
+        val end = rehearsalRequestDto.date.plusSeconds(rehearsalRequestDto.duration.toSecondOfDay().toLong())
+        // The rehearsal being edited occupies its own slot, so it must not count as a conflict
+        // with itself; every other rehearsal still does.
+        if (rehearsalRepository.areRehearsalAtIntervalExcluding(id, rehearsalRequestDto.date, end)) {
+            throw InvalidRequestException(OVERLAP_MESSAGE)
+        }
+
+        val sections = convokedGroups(rehearsalRequestDto.groupIds)
+        val venue = venueOf(rehearsalRequestDto.locationId)
+
+        rehearsal.title = rehearsalRequestDto.title
+        rehearsal.comment = rehearsalRequestDto.comment
+        rehearsal.date = rehearsalRequestDto.date
+        rehearsal.initialDuration = rehearsalRequestDto.duration
+        rehearsal.location = venue
+        rehearsal.groups.clear()
+        rehearsal.groups.addAll(sections)
+
+        val convoked = membersOf(sections)
+        val convokedIds = convoked.map { it.id }.toSet()
+        val current = personRehearsalRepository.findAllByRehearsalId(id).associateBy { it.person.id }
+
+        val leaving = current.values.filter { it.person.id !in convokedIds }
+        val newcomers = convoked.filter { it.id !in current }
+
+        personRehearsalRepository.deleteAll(leaving)
+        personRehearsalRepository.saveAll(
+            newcomers.map { member ->
+                PersonRehearsal().apply {
+                    this.person = member
+                    this.rehearsal = rehearsal
+                    this.id = PersonRehearsalId().apply {
+                        personId = member.id
+                        rehearsalId = rehearsal.id
+                    }
+                }
+            }
+        )
+
+        rehearsalRepository.save(rehearsal)
+
+        return RehearsalUpdateResponseDto(
+            rehearsal = rehearsalResponse(rehearsal),
+            convocation = RehearsalUpdateResponseDto.ConvocationRecount(
+                retained = convoked.size - newcomers.size,
+                removed = leaving.size,
+                invited = newcomers.size
+            )
+        )
+    }
+
+    /**
+     * Moves the state along the transition table, or refuses with the allowed targets named.
+     *
+     * Re-sending the current state is a no-op that answers the rehearsal: a form submitted twice
+     * is not an error, and the client has no way to know the first one went through.
+     */
+    @Transactional
+    override fun changeState(id: Long, state: State): RehearsalResponseDto {
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { rehearsalNotFound(id) }
+        val current = rehearsal.state
+
+        if (current != state) {
+            val allowed = ALLOWED_TRANSITIONS.getValue(current)
+            if (state !in allowed) {
+                throw InvalidRequestException(
+                    "Cannot move a rehearsal from $current to $state; " +
+                        "$current may only become ${allowed.joinToString(", ")}"
+                )
+            }
+            rehearsal.state = state
+            rehearsalRepository.save(rehearsal)
+        }
+
+        return rehearsalResponse(rehearsal)
     }
 
     override fun listPersons(id: Long): List<RehearsalPersonResponse> {
@@ -248,5 +356,16 @@ class RehearsalServiceImpl(
     private companion object {
         const val OVERLAP_MESSAGE = "An existing rehearsal coincides with the new one."
 
+        /**
+         * The state machine, with reopening: `FINALIZED` can return to `IN_PROGRESS` because a
+         * sheet closed by mistake must be correctable without deleting the rehearsal and losing
+         * its attendance.
+         */
+        val ALLOWED_TRANSITIONS: Map<State, List<State>> = linkedMapOf(
+            State.SCHEDULED to listOf(State.IN_PROGRESS, State.CANCELLED),
+            State.IN_PROGRESS to listOf(State.FINALIZED, State.CANCELLED),
+            State.FINALIZED to listOf(State.IN_PROGRESS),
+            State.CANCELLED to listOf(State.SCHEDULED),
+        )
     }
 }

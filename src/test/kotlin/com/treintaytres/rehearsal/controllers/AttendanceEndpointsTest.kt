@@ -342,7 +342,17 @@ class AttendanceEndpointsTest {
         assertTrue(isMapped("PUT", "/rehearsals/$REHEARSAL_ID/response"), "the member route must be mapped")
 
         assertFalse(isMapped("PUT", "/rehearsals/users/takeAttendance"), "the old batch route must be gone")
-        assertFalse(isMapped("PUT", "/rehearsals/users"), "the old self-response route must be gone")
+
+        // `PUT /rehearsals/users` does resolve now, because `PUT /rehearsals/{id}` (the edit route)
+        // accepts "users" as a path variable. What must not resolve is the old self-response
+        // operation: the path now lands on the edit handler, and nothing answers attendance there.
+        val usersHandler = handlerAt("PUT", "/rehearsals/users")
+        assertEquals(
+            "update",
+            usersHandler?.method?.name,
+            "the path resolves to the edit route, never to a self-response operation"
+        )
+        assertEquals(RehearsalController::class.java, usersHandler?.beanType)
     }
 
     private fun respond(rehearsalId: Long, attendance: Attendance): ResultActions = mvc.perform(
@@ -377,6 +387,10 @@ class AttendanceEndpointsTest {
      * A path that exists only under another HTTP method is not mapped for this one, which is
      * what the handler mapping reports as an unsupported-method exception.
      */
+    private fun handlerAt(method: String, path: String) =
+        handlerMapping.getHandler(MockHttpServletRequest(webContext.servletContext, method, path))?.handler
+            as? org.springframework.web.method.HandlerMethod
+
     private fun isMapped(method: String, path: String): Boolean = try {
         handlerMapping.getHandler(MockHttpServletRequest(webContext.servletContext, method, path)) != null
     } catch (ex: HttpRequestMethodNotSupportedException) {
