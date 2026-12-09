@@ -13,6 +13,10 @@ interface RehearsalService {
 
     fun delete(id: Long)
 
+    /**
+     * The month. `ADMIN` and `GROUP_LEADER` read every rehearsal; a `MUSICIAN` reads only the
+     * ones their person is convoked to, and a login with no person reads nothing.
+     */
     fun list(): List<PersonRehearsalResponseDto>
 
     /** One rehearsal in full, for any authenticated reader. */

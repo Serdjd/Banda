@@ -117,6 +117,33 @@ class RehearsalLocationsRouteTest {
         assertEquals(true, row["active"], "`active` omitted on creation means active")
     }
 
+    /**
+     * The only way to say "no coordinates" is to omit the point or send `null` (S13).
+     *
+     * A body that sends the class's own `isNull` flag is not a point: the deserializer needs
+     * `x` and `y`, so it is a 400 and nothing is stored.
+     */
+    @Test
+    fun `a body that sends isNull instead of coordinates is rejected`() {
+        create("""{"name":"Sala isNull","point":{"isNull":true}}""")
+            .andExpect(status().isBadRequest)
+
+        assertEquals(0L, count("rehearsal_location"), "a rejected point stores no venue")
+    }
+
+    @Test
+    fun `a null point is accepted and stores no coordinates`() {
+        val created = create("""{"name":"Sala null","point":null}""")
+            .andExpect(status().isCreated)
+            .andReturn()
+        entityManager.flush()
+
+        assertNull(
+            jdbc.queryForMap("SELECT point FROM rehearsal_location WHERE id = ?", body(created).get("id").asLong())["point"],
+            "point: null means the venue has no coordinates"
+        )
+    }
+
     @Test
     fun `a duplicate name is rejected and no second row exists`() {
         create("""{"name":"Sala A"}""").andExpect(status().isCreated)

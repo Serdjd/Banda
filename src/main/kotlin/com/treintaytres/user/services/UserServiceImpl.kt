@@ -16,14 +16,25 @@ class UserServiceImpl (
         return userRepository.findAll().toList()
     }
 
+    /**
+     * The caller's own profile, including the three facts the sheet decides with: the role, the
+     * linked person and that person's section.
+     *
+     * A login without a linked person answers `personId: null` and `groupId: null`; the account
+     * exists before the person registers, so that is a valid state and not an error.
+     */
     @Transactional(readOnly = true)
     override fun profile(userId: Long): UserProfileResponse {
         val user = userRepository.findByIdWithPerson(userId)
             ?: throw EntityNotFoundException("User with id $userId not found")
+        val person = user.personOrNull()
         return UserProfileResponse(
             id = user.id ?: throw IllegalStateException("User with id $userId has no identifier"),
-            name = user.personOrNull()?.fullName?.takeIf(String::isNotBlank) ?: user.email.orEmpty(),
-            email = user.email ?: throw IllegalStateException("User with id $userId has no email")
+            name = person?.fullName?.takeIf(String::isNotBlank) ?: user.email.orEmpty(),
+            email = user.email ?: throw IllegalStateException("User with id $userId has no email"),
+            role = user.role,
+            personId = person?.id,
+            groupId = person?.group?.id
         )
     }
 

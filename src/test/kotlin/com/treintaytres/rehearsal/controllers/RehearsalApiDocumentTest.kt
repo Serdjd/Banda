@@ -2,6 +2,7 @@ package com.treintaytres.rehearsal.controllers
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import java.util.TreeSet
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -95,9 +96,95 @@ class RehearsalApiDocumentTest {
             "the response carries the venue as a named object, nullable when it has none"
         )
         assertEquals(
-            "#/components/schemas/PGpoint",
-            refOf(document.at("/components/schemas/RehearsalLocationResponse/properties/point")),
-            "and the venue carries its point when it has one"
+            setOf("x", "y"),
+            fieldNames(pointShapeOf(document, "/components/schemas/RehearsalLocationResponse/properties/point").get("properties")),
+            "and the venue carries its point when it has one, as the two coordinates"
+        )
+    }
+
+    /**
+     * The point, as the generated document types it (S13).
+     *
+     * The venue's point is the only geometric value the client reads, and it reads it to open
+     * the device's map app: `x` is the longitude and `y` the latitude. The class's own
+     * `isNull`/`value`/`type`/`location` properties are not part of that, and a client that
+     * generated them had no way to build a point the deserializer accepts.
+     */
+    @Test
+    fun `the point is documented as longitude and latitude`() {
+        val document = document()
+        val point = document.at("/components/schemas/PGpoint")
+
+        assertEquals(
+            setOf("x", "y"),
+            fieldNames(point.get("properties")),
+            "the point carries exactly the two coordinates: $point"
+        )
+        assertEquals("object", point.get("type").asText())
+        assertEquals("number", point.at("/properties/x/type").asText())
+        assertEquals("double", point.at("/properties/x/format").asText())
+        assertEquals("number", point.at("/properties/y/type").asText())
+        assertEquals("double", point.at("/properties/y/format").asText())
+        assertEquals(setOf("x", "y"), point.get("required").map { it.asText() }.toSet(), "both are required")
+        assertTrue(point.get("description").asText().contains("longitude"), "x is the longitude")
+        assertTrue(point.get("description").asText().contains("latitude"), "y is the latitude")
+
+        // The request body is the same two numbers: a client that generates the type from the
+        // document must be able to build the body the deserializer accepts.
+        assertEquals(
+            setOf("x", "y"),
+            fieldNames(pointShapeOf(document, "/components/schemas/RehearsalLocationRequestDto/properties/point").get("properties")),
+            "the venue that is submitted carries the same two coordinates"
+        )
+    }
+
+    /**
+     * The document carries what this change added to the two shapes the client reads (S12, S14).
+     *
+     * The month row gains the rehearsal's own counts, and the profile gains the role and the
+     * person behind the login. Everything else in both schemas is unchanged.
+     */
+    @Test
+    fun `the month row and the profile carry the fields this change added`() {
+        val document = document()
+
+        val row = document.at("/components/schemas/PersonRehearsalResponseDto")
+        assertEquals("integer", row.at("/properties/convoked/type").asText())
+        assertEquals("int32", row.at("/properties/convoked/format").asText())
+        assertEquals("integer", row.at("/properties/marked/type").asText())
+        assertEquals("boolean", row.at("/properties/attendanceRecorded/type").asText())
+        assertTrue(
+            row.get("required").map { it.asText() }.toSet().containsAll(
+                setOf("convoked", "marked", "attendanceRecorded")
+            ),
+            "the three new fields are always present: $row"
+        )
+
+        val profile = document.at("/components/schemas/UserProfileResponse")
+        assertEquals(
+            setOf("id", "name", "email", "role", "personId", "groupId"),
+            fieldNames(profile.get("properties")),
+            "the profile answers the caller's identity and nothing else"
+        )
+        assertEquals("string", profile.at("/properties/role/type").asText(), "the role is the stored enum name")
+        assertEquals(
+            "{\"type\":[\"integer\",\"null\"],\"format\":\"int64\"}",
+            profile.at("/properties/personId").toString(),
+            "a login created before the person registers answers null, so the field is nullable"
+        )
+        assertEquals(
+            profile.at("/properties/personId").toString(),
+            profile.at("/properties/groupId").toString(),
+            "the section is null exactly when the person is"
+        )
+        assertEquals(
+            setOf("ADMIN", "GROUP_LEADER", "MUSICIAN"),
+            profile.at("/properties/role/enum").map { it.asText() }.toSet()
+        )
+        assertEquals(
+            setOf("email", "id", "name", "role"),
+            profile.get("required").map { it.asText() }.toSet(),
+            "the two nullable fields are not required"
         )
     }
 
@@ -122,7 +209,7 @@ class RehearsalApiDocumentTest {
 
     @Test
     fun `the document version is bumped for the client`() {
-        assertEquals("1.2.0", document().at("/info/version").asText())
+        assertEquals("1.3.0", document().at("/info/version").asText())
     }
 
     /**
@@ -133,6 +220,26 @@ class RehearsalApiDocumentTest {
      */
     private fun refOf(node: JsonNode): String? =
         node.get(REF)?.asText() ?: node.at("/oneOf/0/$REF").takeIf { !it.isMissingNode }?.asText()
+
+    private fun fieldNames(node: JsonNode): Set<String> {
+        val names = TreeSet<String>()
+        node.fieldNames().forEachRemaining { names.add(it) }
+        return names
+    }
+
+    /**
+     * The schema the venue's `point` property carries.
+     *
+     * A replaced wire type is documented where it is used, and the same schema is also registered
+     * under its own component name for the client to resolve by name — the same arrangement
+     * `Instant` has. Either form is read here, so the assertion is about the shape and not about
+     * which of the two places carried it.
+     */
+    private fun pointShapeOf(document: JsonNode, pointer: String): JsonNode {
+        val property = document.at(pointer)
+        refOf(property)?.let { return document.at("/components/schemas/${it.substringAfterLast('/')}") }
+        return property.at("/oneOf/0").takeIf { !it.isMissingNode } ?: property
+    }
 
     private fun document(): JsonNode {
         val mvc = MockMvcBuilders.webAppContextSetup(webContext).build()

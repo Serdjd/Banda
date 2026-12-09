@@ -35,7 +35,7 @@ class OpenApiConfigurationTest {
 
     @Test
     fun `the document version is bumped for the client`() {
-        assertEquals("1.2.0", configuration.inventoryApiDescription().info.version)
+        assertEquals("1.3.0", configuration.inventoryApiDescription().info.version)
     }
 
     /**
@@ -60,6 +60,35 @@ class OpenApiConfigurationTest {
         assertEquals("string", duration.type)
         assertEquals("partial-time", duration.format)
         assertEquals("01:30:00", duration.example)
+    }
+
+    /**
+     * The point reaches the client as the two numbers it is (S13).
+     *
+     * The class's own properties — `isNull`, `value`, `type` and the deprecated nested
+     * `location` — say nothing a map app can use; `x` and `y` do, and the order matters because
+     * swapping them sends the leader to the other side of the world.
+     */
+    @Test
+    fun `the point is declared as the longitude and the latitude`() {
+        val openApi = openApiWith(protectedPut = false, publicLogin = false)
+
+        configuration.wireFormatsCustomizer().customise(openApi)
+
+        val point = openApi.components.schemas["PGpoint"]
+        assertNotNull(point, "PGpoint must be a declared schema the client resolves by name")
+        assertEquals(setOf("x", "y"), point.properties.keys, "the point is the two numbers, and nothing else")
+        assertEquals("number", point.properties.getValue("x").type)
+        assertEquals("double", point.properties.getValue("x").format)
+        assertEquals("number", point.properties.getValue("y").type)
+        assertEquals("double", point.properties.getValue("y").format)
+        assertEquals(setOf("x", "y"), point.required.toSet(), "both coordinates are required")
+        assertTrue(point.description.contains("longitude"), "the description names x: ${point.description}")
+        assertTrue(point.description.contains("latitude"), "the description names y: ${point.description}")
+        assertTrue(
+            point.description.contains("no coordinates"),
+            "and says what an omitted or null point means: ${point.description}"
+        )
     }
 
     @Test

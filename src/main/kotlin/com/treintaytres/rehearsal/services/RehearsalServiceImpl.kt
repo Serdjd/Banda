@@ -8,18 +8,23 @@ import com.treintaytres.rehearsal.dtos.responses.RehearsalLocationResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
 import com.treintaytres.rehearsal.dtos.responses.RehearsalUpdateResponseDto
+import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.rehearsal.models.PersonRehearsal
 import com.treintaytres.rehearsal.models.PersonRehearsalId
 import com.treintaytres.rehearsal.models.Rehearsal
 import com.treintaytres.rehearsal.models.RehearsalLocation
 import com.treintaytres.rehearsal.models.State
 import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
+import com.treintaytres.rehearsal.repository.RehearsalListingRow
 import com.treintaytres.rehearsal.repository.RehearsalLocationRepository
+import com.treintaytres.rehearsal.repository.RehearsalMarkCount
 import com.treintaytres.rehearsal.repository.RehearsalRepository
 import com.treintaytres.shared.service.MailService
 import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.Person
+import com.treintaytres.user.models.Role
 import com.treintaytres.user.repositories.GroupRepository
 import jakarta.persistence.EntityNotFoundException
 import kotlinx.coroutines.CoroutineScope
@@ -119,12 +124,70 @@ class RehearsalServiceImpl(
         rehearsalRepository.delete(rehearsal)
     }
 
+    /**
+     * The month, as one read.
+     *
+     * An `ADMIN` and a `GROUP_LEADER` read every rehearsal — a leader whose own section was not
+     * convoked still has to run the sheet, and no information is protected by the old
+     * caller-scoped filter: any authenticated user can already read any rehearsal's detail and
+     * members. A `MUSICIAN` reads only the rehearsals their person is convoked to.
+     *
+     * The counts are always the rehearsal's, never the caller's, and they are read for the whole
+     * listing in one grouped query: the client draws the month in a single request and asks no
+     * detail read per row.
+     */
+    @Transactional(readOnly = true)
     override fun list(): List<PersonRehearsalResponseDto> {
-        // A login without a person has no attendance to read; that account state is valid and
-        // answers an empty list instead of failing the whole listing.
-        val personId = currentUser().personOrNull()?.id ?: return emptyList()
-        return personRehearsalRepository.findRehearsalsByPersonId(personId)
+        val user = currentUser()
+
+        // A login without a person has no attendance to read and nothing to be convoked to;
+        // that account state is valid and answers an empty list instead of failing the month.
+        val person = user.personOrNull() ?: return emptyList()
+
+        val own = personRehearsalRepository.findRehearsalRowsByPersonId(person.id).associateBy { it.id }
+
+        val rows = when (user.role) {
+            Role.ADMIN, Role.GROUP_LEADER -> rehearsalRepository.findAll().map { it.toListingRow(own[it.id]) }
+            Role.MUSICIAN -> own.values.toList()
+        }
+
+        val counts = countMarksOf(rows.map { it.id })
+
+        return rows.map { row ->
+            val count = counts[row.id]
+            PersonRehearsalResponseDto(
+                id = row.id,
+                title = row.title,
+                date = row.date,
+                state = row.state,
+                response = row.response,
+                attendance = row.attendance,
+                convoked = count?.convoked?.toInt() ?: 0,
+                marked = count?.marked?.toInt() ?: 0,
+                attendanceRecorded = (count?.marked ?: 0L) > 0
+            )
+        }
     }
+
+    private fun countMarksOf(rehearsalIds: Collection<Long>): Map<Long, RehearsalMarkCount> =
+        if (rehearsalIds.isEmpty()) emptyMap()
+        else personRehearsalRepository.countMarksByRehearsalIds(rehearsalIds).associateBy { it.rehearsalId }
+
+    /**
+     * One rehearsal of the whole month, from the organiser's point of view.
+     *
+     * The caller's own row is used when they have one; otherwise the two fields are `null`,
+     * because "no row" is not an answer and not a mark, and the counts — not those two fields —
+     * are what an organiser reads a rehearsal they are not convoked to for.
+     */
+    private fun Rehearsal.toListingRow(mine: RehearsalListingRow?) = RehearsalListingRow(
+        id = id!!,
+        title = title,
+        date = date,
+        state = state.name,
+        response = mine?.response,
+        attendance = mine?.attendance
+    )
 
     /**
      * One rehearsal in full, for any authenticated reader.

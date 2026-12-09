@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.info.Info
 import io.swagger.v3.oas.models.media.Content
 import io.swagger.v3.oas.models.media.IntegerSchema
 import io.swagger.v3.oas.models.media.MediaType
+import io.swagger.v3.oas.models.media.NumberSchema
 import io.swagger.v3.oas.models.media.ObjectSchema
 import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.oas.models.media.StringSchema
@@ -16,6 +17,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement
 import io.swagger.v3.oas.models.security.SecurityScheme
 import org.springdoc.core.customizers.OpenApiCustomizer
 import org.springdoc.core.utils.SpringDocUtils
+import org.postgresql.geometric.PGpoint
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Instant
@@ -30,14 +32,17 @@ import java.time.LocalTime
 class OpenApiConfiguration {
 
     init {
-        // springdoc derives nothing useful for these two types on its own: `Instant` came out as
+        // springdoc derives nothing useful for these three types on its own: `Instant` came out as
         // `type: object` with no properties — which the client generates as `Record<string, never>`
-        // and then has to cast — and a duration came out as a plain string, so the client could not
-        // tell it from any other text. Both are replaced here, before any document is computed, so
-        // every property of these types (not just the rehearsal ones) carries the real wire shape.
+        // and then has to cast — a duration came out as a plain string, so the client could not
+        // tell it from any other text, and a `PGpoint` came out as the driver class's own
+        // properties (`isNull`, `value`, `type` and a deprecated nested `location`), none of which
+        // is a coordinate. All three are replaced here, before any document is computed, so every
+        // property of these types (not just the rehearsal ones) carries the real wire shape.
         SpringDocUtils.getConfig()
             .replaceWithSchema(Instant::class.java, instantSchema())
             .replaceWithSchema(LocalTime::class.java, durationSchema())
+            .replaceWithSchema(PGpoint::class.java, pointSchema())
     }
 
     @Bean
@@ -45,7 +50,7 @@ class OpenApiConfiguration {
         .info(
             Info()
                 .title("Inventory API")
-                .version("1.2.0")
+                .version("1.3.0")
                 .description(
                     """
                     JSON API for the band inventory, people, groups and rehearsals.
@@ -103,7 +108,29 @@ class OpenApiConfiguration {
         .example(DURATION_EXAMPLE)
 
     /**
-     * Registers the two wire types as named schemas as well as inline ones.
+     * The wire shape of `PGpoint`, which is a venue's coordinates.
+     *
+     * The value is built as `PGpoint(longitude, latitude)` and PostgreSQL stores it as `(x, y)`, so
+     * `x` is the longitude and `y` the latitude. The order is the whole point of documenting it:
+     * the client hands the pair to the device's map app, and swapping them opens the map on the
+     * other side of the world.
+     *
+     * "No coordinates" is an omitted or `null` point. The class's own `isNull` flag is not a wire
+     * form: a body that sends `{"isNull": true}` is refused by the deserializer, which requires
+     * both numbers.
+     */
+    private fun pointSchema(): Schema<*> = ObjectSchema()
+        .description(
+            "A geographic point of the rehearsal venue. `x` is the longitude and `y` is the " +
+                "latitude, in decimal degrees. Both are required. An omitted point or `null` means " +
+                "the venue has no coordinates; a body sending `{\"isNull\": true}` is rejected."
+        )
+        .addProperty("x", NumberSchema().format("double").description("Longitude, in decimal degrees."))
+        .addProperty("y", NumberSchema().format("double").description("Latitude, in decimal degrees."))
+        .required(listOf("x", "y"))
+
+    /**
+     * Registers the wire types as named schemas as well as inline ones.
      *
      * A client that resolves types by component name — which is what generating from this
      * document means — reads `Instant` from here; leaving it out is how the previous document
@@ -114,6 +141,7 @@ class OpenApiConfiguration {
         val components = openApi.components ?: Components().also { openApi.components = it }
         components.addSchemas(INSTANT_SCHEMA, instantSchema())
         components.addSchemas(DURATION_SCHEMA, durationSchema())
+        components.addSchemas(POINT_SCHEMA, pointSchema())
     }
 
     private fun problemDetailSchema(): Schema<Any> = ObjectSchema()
@@ -172,6 +200,7 @@ class OpenApiConfiguration {
         const val PROBLEM_SCHEMA = "ProblemDetail"
         const val INSTANT_SCHEMA = "Instant"
         const val DURATION_SCHEMA = "LocalTime"
+        const val POINT_SCHEMA = "PGpoint"
         const val INSTANT_EXAMPLE = "2026-12-08T20:00:00Z"
         const val DURATION_EXAMPLE = "01:30:00"
         private const val PROBLEM_JSON = "application/problem+json"
