@@ -264,3 +264,7 @@ L16 — Independent verification of S11-S14: all four met, no regression, 364 te
 - Acted on: an `ADMIN` with no linked person answered `[]`, which hides the whole band from the one role allowed to see it. The listing now reads the month for `ADMIN` whether or not a person is linked; only `GROUP_LEADER` and `MUSICIAN` need the person, because that is what convokes them and what `takeAttendance` checks. A test pins it.
 - Acted on: the listing had no ordering, so two identical reads could answer different orders and make the sheet jump between renders. It is now ordered by `date`.
 - Recorded: `GET /users/` fails in two ways, not one (see L15), and the month has no server-side date filter (also L15).
+
+L17 — The `GET /users/` fix, and the retry that proved it:
+- The first run of the suite (once the test database came back) failed two pre-existing tests in `UserProfileRouteTest`: the new fixture seeded an unlinked login in the class-wide `@BeforeEach`, while two existing tests insert that same login (unique email) in their own bodies. The fixture now follows the file's convention — the unlinked login is inserted inside the test that needs it — and the suite is green: 365 tests, 0 failures.
+- The document is regenerated for the new shape: `/users/` answers `UserProfileResponse[]` and the `User` schema left the document with it.

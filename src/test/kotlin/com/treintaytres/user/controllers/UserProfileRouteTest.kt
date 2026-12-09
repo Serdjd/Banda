@@ -55,7 +55,6 @@ class UserProfileRouteTest {
         login(ADMIN_LOGIN, "profile-admin@profile.test", "ADMIN", ADMIN_PERSON)
         login(LEADER_LOGIN, "profile-leader@profile.test", "GROUP_LEADER", LEADER_PERSON)
         login(MUSICIAN_LOGIN, "profile-musician@profile.test", "MUSICIAN", MUSICIAN_PERSON)
-        login(ORPHAN_LOGIN, "profile-nobody@profile.test", "MUSICIAN", null)
 
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
@@ -146,6 +145,9 @@ class UserProfileRouteTest {
      */
     @Test
     fun `the staff list answers every login in the profile shape`() {
+        // Inserted here and not in the shared seed: the other tests seed this same login in their
+        // own bodies, and the email is unique, so seeding it twice in one transaction collides.
+        login(NO_PERSON_LOGIN, "profile-nobody@profile.test", "MUSICIAN", null)
         authenticate(ADMIN_LOGIN, Role.ADMIN)
 
         val result = mvc.perform(get("/users/")).andExpect(status().isOk).andReturn()
@@ -155,7 +157,7 @@ class UserProfileRouteTest {
         // this test seeded is answered, not that nothing else is.
         assertTrue(
             rows.map { row -> row.get("id").asLong() }.toSet()
-                .containsAll(setOf(ADMIN_LOGIN, LEADER_LOGIN, MUSICIAN_LOGIN, ORPHAN_LOGIN)),
+                .containsAll(setOf(ADMIN_LOGIN, LEADER_LOGIN, MUSICIAN_LOGIN, NO_PERSON_LOGIN)),
             "every stored login, the one nobody linked to a person included"
         )
         rows.forEach { row ->
@@ -171,7 +173,7 @@ class UserProfileRouteTest {
         assertEquals(LEADER_PERSON, leader.get("personId").asLong())
         assertEquals(SECTION, leader.get("groupId").asLong())
 
-        val orphan = rows.single { row -> row.get("id").asLong() == ORPHAN_LOGIN }
+        val orphan = rows.single { row -> row.get("id").asLong() == NO_PERSON_LOGIN }
         assertEquals("MUSICIAN", orphan.get("role").asText())
         assertTrue(orphan.get("personId").isNull, "an account with no person has no person id")
         assertTrue(orphan.get("groupId").isNull, "and no section")
@@ -240,7 +242,6 @@ class UserProfileRouteTest {
         const val ADMIN_LOGIN = 977_001L
         const val LEADER_LOGIN = 977_002L
         const val MUSICIAN_LOGIN = 977_003L
-        const val ORPHAN_LOGIN = 977_004L
         const val NO_PERSON_LOGIN = 977_004L
     }
 }
