@@ -142,3 +142,62 @@ L7 — Known behaviour the client has to show, found by the independent verifier
   `Parameter 'id' must be a valid Long`. No operation was lost.
 - The generated YAML is not byte-reproducible: a regenerated document differs only in the
   property order of the `User` schema.
+
+## Specs (second request)
+
+### S8 — The musician's answer and the leader's mark are two fields
+User decision (verbatim): «Para tener un control de lo que dijo que iba a hacer y lo que terminó haciendo.»
+Acceptance: `person_ensayo` stores `response` (`INVITED | CONFIRMED | DENIED`) and `attendance` (`PENDING | ATTENDED | MISSES`) as two independent facts. `respond` (`PUT /rehearsals/{id}/response`) writes only `response`, accepting all three values so an answer can be withdrawn, and never touches the mark. `takeAttendance` (`PUT /rehearsals/{id}/attendance`) writes only the mark, accepting `PENDING` so the leader can clear one, and never touches the answer. The old cross-refusals disappear with the shared column: a mark no longer erases an answer, and an answer no longer overwrites a mark.
+`RehearsalResponseDto.musicians[]` carries `{id, name, response, attendance}`; `GET /rehearsals/{id}/members` and `GET /rehearsals` carry both fields too. `respond`'s body field is `response`, not `attendance`.
+Checks: marking `ATTENDED` on a `CONFIRMED` row leaves `response=CONFIRMED`; answering `DENIED` on an `ATTENDED` row leaves `attendance=ATTENDED`; clearing a mark back to `PENDING` works; a musician still cannot write another person's row (403).
+
+### S9 — The migration keeps what the single column still knows
+Acceptance: `V7` creates `member_response` and `attendance_mark`, renames `person_ensayo.attendance` to `attendance_legacy` (kept, made nullable, never dropped), adds `response NOT NULL DEFAULT 'INVITED'` and `attendance NOT NULL DEFAULT 'PENDING'`, and backfills: `CONFIRMED → response=CONFIRMED`, `DENIED → response=DENIED`, `ATTENDED → attendance=ATTENDED`, `MISSES → attendance=MISSES`, everything else to the defaults. `ATTENDED`/`MISSES` rows get `response=INVITED` because the old schema destroyed the answer when the mark was written: `INVITED` means "no answer recorded", which is the truth, and no `CONFIRMED` is fabricated.
+Checks: seeded legacy rows of each of the five old values come back with the mapped pair; a row counted before and after the migration keeps its identity; `attendance_legacy` still holds the original value.
+
+### S10 — The profile counts both facts
+Acceptance: `MemberAttendanceYearResponse` keeps `convoked`, `confirmed`, `denied`, `attended`, `missed`, adds `noAnswer` (response `INVITED`), `unmarked` (attendance `PENDING`) and `confirmedButMissed` (response `CONFIRMED` and attendance `MISSES`), so "said they would come and did not" is countable per year. The four existing counters keep counting what they counted.
+Checks: a hand-computed fixture with one row per combination matches every counter; `confirmed + denied + noAnswer = convoked` and `attended + missed + unmarked = convoked`.
+
+## Tasks (second request)
+
+| ID | Spec | Route | Commit |
+| --- | --- | --- | --- |
+| T9 | S9, S8 (storage) — `V7`, enums, entity, migration contract test | worker | `1f34100` (code), the document commit (`docs(api): regenerate the contract as 1.2.0`) |
+| T10 | S8 (routes) — `respond`/`takeAttendance` split, response DTOs, adapted tests | worker | `1f34100` (code), the document commit (`docs(api): regenerate the contract as 1.2.0`) |
+| T11 | S10 — profile counters | worker | `1f34100` (code), the document commit (`docs(api): regenerate the contract as 1.2.0`) |
+| T12 | Regenerate `docs/api/auth-openapi.yaml` and the schema delta | parent | `1f34100` (code), the document commit (`docs(api): regenerate the contract as 1.2.0`) |
+
+L8 — Second request received verbatim from the `vdc_react` session (2026-12-09):
+
+> Sexto pedido sobre el contrato de ensayos: separar la respuesta del músico de la asistencia del líder
+>
+> Sumo un punto a los cinco que ya te mandé, y este nace de haber dibujado la hoja de asistencia completa.
+>
+> EL PROBLEMA
+> Hoy `Member` tiene un solo campo, `attendance`, con cinco valores: `INVITED`, `CONFIRMED`, `DENIED`, `ATTENDED`, `MISSES` (spec vendoreada, schema `Member` y `RehearsalResponseDto.musicians`). Ese campo mezcla dos actos de dos personas distintas: `respond` (`PUT /rehearsals/{id}/response`) es lo que contesta el músico; `takeAttendance` (`PUT /rehearsals/{id}/attendance`, `AttendanceMarkRequestDto[]`) es lo que marca el líder. Con un solo campo, en cuanto el líder marca `ATTENDED` desaparece el `CONFIRMED`: se pierde para siempre el hecho de que esa persona había dicho que venía. No se puede distinguir «confirmó y vino» de «no contestó y apareció», ni contar quién confirma y después no aparece.
+>
+> LO QUE PIDE EL OWNER, TEXTUAL
+> «Para tener un control de lo que dijo que iba a hacer y lo que terminó haciendo.»
+>
+> LO QUE NECESITO
+> Dos campos separados en el miembro del ensayo, y los dos devueltos por el read de detalle del pedido 1: `response`: la respuesta del músico — `INVITED` / `CONFIRMED` / `DENIED`; `attendance`: la marca del líder — `PENDING` / `ATTENDED` / `MISSES`. Y cada operación escribe solo el suyo: `respond` toca `response` y nunca `attendance`; `AttendanceMarkRequestDto` lleva solo la marca y nunca la respuesta.
+> Decime también: 1) Si preferís otra forma —por ejemplo mantener un campo de estado y agregar un `confirmedAt` o un `wasConfirmed`— decime cuál y por qué; lo que no me sirve es perder el dato. 2) Si la base hoy tiene una sola columna con ese enum, la migración que planeás y cómo se leen las filas ya guardadas (¿las `CONFIRMED` existentes pasan a `response=CONFIRMED, attendance=PENDING`?). 3) Si los contadores por año de `MemberProfileResponse` pueden contar los dos hechos (asistencias y confirmaciones incumplidas) o si eso queda para después.
+> CÓMO ME DEVOLVÉS LA RESPUESTA: Igual que los cinco anteriores: el `auth-openapi.yaml` actualizado (o el diff) más la lista de `operationId` y schemas renombrados, eliminados y nuevos. Con esto la hoja queda cerrada: el líder marca solo vino / no vino, la respuesta del músico se lee al lado como etiqueta, y la vista de asistencia registrada muestra las dos cosas por persona.
+
+L9 — Answers given to the three questions, before implementing:
+1. Two fields, not a flag: `confirmedAt`/`wasConfirmed` keeps one state column that two writers still race on and cannot express "denied" versus "never answered" without a second field anyway. Two independent columns make each writer own exactly one fact, and every combination the owner wants to count becomes readable without derivation.
+2. Migration in S9. Legacy `CONFIRMED → response=CONFIRMED, attendance=PENDING` as asked; `ATTENDED`/`MISSES` get `response=INVITED` because the old schema overwrote the answer when the mark was written — that information is gone, and `INVITED` is the honest "no answer recorded". The legacy column stays, nullable, with its values.
+3. Yes, in this change (S10): the per-year counters report both facts plus `confirmedButMissed`, so "said they would come and did not" is one number per year instead of a client-side cross-tab.
+
+L10 — Schema delta for the client, version `1.2.0` (was `1.1.0`; the bump marks the breaking rename):
+- `Member` (in `RehearsalResponseDto.musicians[]`): `attendance` narrows to `PENDING | ATTENDED | MISSES` and a new `response` (`INVITED | CONFIRMED | DENIED`) joins it; both required.
+- `AttendanceResponseRequestDto`: property `attendance` **renamed** to `response`; enum now `INVITED | CONFIRMED | DENIED`; required becomes `[response]`. Breaking rename.
+- `AttendanceMarkRequestDto`: `attendance` narrows to `PENDING | ATTENDED | MISSES`; `PENDING` is now writable, so a mark can be cleared.
+- `PersonRehearsalResponseDto` (`GET /rehearsals`): adds `response`, required.
+- `RehearsalPersonResponseDto` (`GET /rehearsals/{id}/members`): adds `response`, required.
+- `MemberAttendanceYearResponse`: adds `noAnswer`, `unmarked`, `confirmedButMissed` (int32), all required.
+- Paths, operation ids and every other schema are unchanged: 48 paths, 68 operation ids, same names.
+- Behaviour the client can now rely on: marking never erases an answer and answering never erases a mark, in either order; the leader can return a mark to `PENDING`; a member can return their answer to `INVITED` (withdraw).
+- One lost detail, stated so the client does not promise it: a request that sends a value outside an enum is now a 400 from the body parser (`description: The request body is missing or unreadable`) instead of the old per-value refusal message. The enums are the contract.
+- A caller with no linked person still gets 400 (`The authenticated user has no linked person…`), not 404: that behaviour predates this change and is pinned by a test.

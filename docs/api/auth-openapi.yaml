@@ -8,7 +8,7 @@ info:
     Failures answer `application/problem+json` with a stable `detail` field:
     401 when the token is missing or invalid, 403 when it is valid but the role
     is insufficient, 400 for an invalid request, 404 for an unknown resource.
-  version: 1.1.0
+  version: 1.2.0
 servers:
 - url: http://localhost:8080
   description: Generated server url
@@ -3055,18 +3055,23 @@ components:
           format: int64
         name:
           type: string
-        attendance:
+        response:
           type: string
           enum:
           - INVITED
           - CONFIRMED
           - DENIED
+        attendance:
+          type: string
+          enum:
+          - PENDING
           - ATTENDED
           - MISSES
       required:
       - attendance
       - id
       - name
+      - response
     PGpoint:
       type: object
       properties:
@@ -3191,16 +3196,14 @@ components:
     AttendanceResponseRequestDto:
       type: object
       properties:
-        attendance:
+        response:
           type: string
           enum:
           - INVITED
           - CONFIRMED
           - DENIED
-          - ATTENDED
-          - MISSES
       required:
-      - attendance
+      - response
     AttendanceMarkRequestDto:
       type: object
       properties:
@@ -3210,9 +3213,7 @@ components:
         attendance:
           type: string
           enum:
-          - INVITED
-          - CONFIRMED
-          - DENIED
+          - PENDING
           - ATTENDED
           - MISSES
       required:
@@ -3339,12 +3340,24 @@ components:
         missed:
           type: integer
           format: int32
+        noAnswer:
+          type: integer
+          format: int32
+        unmarked:
+          type: integer
+          format: int32
+        confirmedButMissed:
+          type: integer
+          format: int32
       required:
       - attended
       - confirmed
+      - confirmedButMissed
       - convoked
       - denied
       - missed
+      - noAnswer
+      - unmarked
       - year
     MemberProfileInstrumentResponse:
       type: object
@@ -4134,14 +4147,6 @@ components:
           type: boolean
         person:
           $ref: "#/components/schemas/Person"
-        authorities:
-          type: array
-          items:
-            $ref: "#/components/schemas/GrantedAuthority"
-        isAccountNonExpired:
-          type: boolean
-        isCredentialsNonExpired:
-          type: boolean
         username:
           type: string
         password:
@@ -4149,6 +4154,14 @@ components:
         isAdmin:
           type: boolean
         isAccountNonLocked:
+          type: boolean
+        authorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrantedAuthority"
+        isAccountNonExpired:
+          type: boolean
+        isCredentialsNonExpired:
           type: boolean
         name:
           type: string
@@ -4186,12 +4199,15 @@ components:
           example: 2026-12-08T20:00:00Z
         state:
           type: string
+        response:
+          type: string
         attendance:
           type: string
       required:
       - attendance
       - date
       - id
+      - response
       - state
       - title
     RehearsalPersonResponse:
@@ -4210,6 +4226,8 @@ components:
       - $ref: "#/components/schemas/RehearsalPersonResponse"
       - type: object
         properties:
+          response:
+            type: string
           attendance:
             type: string
           registerAt:
@@ -4225,6 +4243,7 @@ components:
       - id
       - name
       - registerAt
+      - response
     Summary:
       allOf:
       - $ref: "#/components/schemas/RehearsalPersonResponse"
