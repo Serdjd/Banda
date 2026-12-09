@@ -3,6 +3,7 @@ package com.treintaytres.rehearsal.controllers
 import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
 import com.treintaytres.rehearsal.dtos.requests.AttendanceResponseRequestDto
 import com.treintaytres.rehearsal.services.PersonRehearsalService
+import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.PathVariable
@@ -26,6 +27,7 @@ class PersonRehearsalController(
 ) {
     @PutMapping("/{id}/attendance")
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
+    @Operation(operationId = "takeAttendance")
     fun takeAttendance(
         @PathVariable id: Long,
         @RequestBody attendance: List<AttendanceMarkRequestDto>
@@ -41,6 +43,7 @@ class PersonRehearsalController(
      * the caller from the authenticated user and writes nothing else.
      */
     @PutMapping("/{id}/response")
+    @Operation(operationId = "respondToRehearsal")
     fun respond(
         @PathVariable id: Long,
         @RequestBody request: AttendanceResponseRequestDto

@@ -1,5 +1,6 @@
 package com.treintaytres.rehearsal.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.rehearsal.dtos.data.InvitationData
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
 import com.treintaytres.rehearsal.models.Attendance
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.postgresql.geometric.PGpoint
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -184,7 +184,9 @@ class RehearsalConvocationTest {
     fun `a rehearsal that coincides with an existing one is still rejected`() {
         val rehearsalsBefore = count("ensayo")
 
-        val thrown = assertThrows(Exception::class.java) {
+        // A taken slot is invalid input: `InvalidRequestException` is what the advice answers as a
+        // 400 with this message as `detail`, so the client can tell it from a server fault.
+        val thrown = assertThrows(InvalidRequestException::class.java) {
             rehearsalService.save(request(listOf(GROUP_A), date = PRE_EXISTING_DATE))
         }
 
@@ -256,7 +258,7 @@ class RehearsalConvocationTest {
         comment = "",
         date = date,
         duration = LocalTime.of(1, 0),
-        location = PGpoint(0.0, 0.0),
+        locationId = null,
         groupIds = groupIds
     )
 

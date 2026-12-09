@@ -1,17 +1,21 @@
 package com.treintaytres.rehearsal.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
 import com.treintaytres.rehearsal.dtos.responses.PersonRehearsalResponseDto
+import com.treintaytres.rehearsal.dtos.responses.RehearsalLocationResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalPersonResponse
 import com.treintaytres.rehearsal.dtos.responses.RehearsalResponseDto
 import com.treintaytres.rehearsal.models.PersonRehearsal
 import com.treintaytres.rehearsal.models.PersonRehearsalId
 import com.treintaytres.rehearsal.models.Rehearsal
+import com.treintaytres.rehearsal.models.RehearsalLocation
 import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
+import com.treintaytres.rehearsal.repository.RehearsalLocationRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
-import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.shared.service.MailService
+import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.Person
 import com.treintaytres.user.repositories.GroupRepository
@@ -28,6 +32,7 @@ class RehearsalServiceImpl(
     private val personRehearsalRepository: PersonRehearsalRepository,
     private val personRepository: PersonRepository,
     private val groupRepository: GroupRepository,
+    private val rehearsalLocationRepository: RehearsalLocationRepository,
     private val mailService: MailService,
 ) : RehearsalService {
 
@@ -42,12 +47,15 @@ class RehearsalServiceImpl(
                 end
             )
 
-            if (res) throw Exception("An existing rehearsal coincides with the new one.")
+            // A taken slot is invalid input, not a server fault: the client has to be able to tell
+            // it apart from a real failure and name the reason from `detail`.
+            if (res) throw InvalidRequestException(OVERLAP_MESSAGE)
         }
 
         val user = currentUser()
 
         val sections = convokedGroups(rehearsalRequestDto.groupIds)
+        val venue = venueOf(rehearsalRequestDto.locationId)
 
         val rehearsal =  rehearsalRepository.save<Rehearsal>(
             Rehearsal().apply {
@@ -55,7 +63,7 @@ class RehearsalServiceImpl(
                 comment = rehearsalRequestDto.comment
                 date = rehearsalRequestDto.date
                 initialDuration = rehearsalRequestDto.duration
-                location = rehearsalRequestDto.location
+                location = venue
                 createdBy = user
                 this.groups = sections.toMutableSet()
             }
@@ -68,7 +76,7 @@ class RehearsalServiceImpl(
                 PersonRehearsal().apply {
                     this.person = member
                     this.rehearsal = rehearsal
-                    id = PersonRehearsalId().apply {
+                    this.id = PersonRehearsalId().apply {
                         personId = member.id
                         rehearsalId = rehearsal.id
                     }
@@ -83,22 +91,7 @@ class RehearsalServiceImpl(
             mailService.massiveSend(emails, "", "")
         }
 
-        return RehearsalResponseDto(
-            id = rehearsal.id!!,
-            title = rehearsal.title,
-            comment = rehearsal.comment ?: "",
-            date = rehearsal.date,
-            duration = rehearsal.initialDuration,
-            location = rehearsal.location,
-            state = rehearsal.state,
-            musicians = attendances.map {
-                RehearsalResponseDto.Member(
-                    id = it.person.id,
-                    name = it.person.fullName,
-                    attendance = it.attendance
-                )
-            },
-        )
+        return rehearsalResponse(rehearsal, attendances)
     }
 
     /**
@@ -117,7 +110,7 @@ class RehearsalServiceImpl(
     @Transactional
     override fun delete(id: Long) {
 
-        val rehearsal = rehearsalRepository.findById(id).orElseThrow { EntityNotFoundException() }
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { rehearsalNotFound(id) }
 
         personRehearsalRepository.deleteAll(personRehearsalRepository.findAllByRehearsalId(id))
 
@@ -140,7 +133,7 @@ class RehearsalServiceImpl(
     }
 
     override fun addPersons(id: Long, personIds: Set<Long>) {
-        val rehearsal = rehearsalRepository.findById(id).orElseThrow { EntityNotFoundException() }
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { rehearsalNotFound(id) }
 
         val attendances = personIds.map { memberId ->
             PersonRehearsal().apply {
@@ -157,7 +150,7 @@ class RehearsalServiceImpl(
     }
 
     override fun removePersons(id: Long, personIds: Set<Long>) {
-        val rehearsal = rehearsalRepository.findById(id).orElseThrow { EntityNotFoundException() }
+        val rehearsal = rehearsalRepository.findById(id).orElseThrow { rehearsalNotFound(id) }
 
         val ids = personIds.map { memberId ->
             PersonRehearsalId().apply {
@@ -167,6 +160,54 @@ class RehearsalServiceImpl(
         }.asIterable()
 
         personRehearsalRepository.deleteAllByIdInBatch(ids)
+    }
+
+    /**
+     * The single response shape of a rehearsal.
+     *
+     * Every route that answers one builds it here, so the detail, the state change and the edit
+     * cannot drift apart field by field.
+     */
+    private fun rehearsalResponse(
+        rehearsal: Rehearsal,
+        attendances: Collection<PersonRehearsal> = personRehearsalRepository.findAllByRehearsalId(rehearsal.id!!)
+    ): RehearsalResponseDto = RehearsalResponseDto(
+        id = rehearsal.id!!,
+        title = rehearsal.title,
+        comment = rehearsal.comment ?: "",
+        date = rehearsal.date,
+        duration = rehearsal.initialDuration,
+        location = rehearsal.location?.toResponse(),
+        state = rehearsal.state,
+        musicians = attendances
+            .sortedBy { it.person.id }
+            .map {
+                RehearsalResponseDto.Member(
+                    id = it.person.id,
+                    name = it.person.fullName,
+                    attendance = it.attendance
+                )
+            },
+        groupIds = rehearsal.groups.map { it.id }.sorted(),
+    )
+
+    private fun RehearsalLocation.toResponse() = RehearsalLocationResponse(
+        id = id!!,
+        name = name,
+        point = point,
+        active = active
+    )
+
+    /**
+     * Resolves the venue the caller named, or refuses.
+     *
+     * An unknown id aborts the request instead of storing a rehearsal without a venue: a 404 with
+     * the id in `detail` is the answer the client can act on.
+     */
+    private fun venueOf(locationId: Long?): RehearsalLocation? = locationId?.let { id ->
+        rehearsalLocationRepository.findById(id).orElseThrow {
+            EntityNotFoundException("Rehearsal location with id $id not found")
+        }
     }
 
     /**
@@ -201,4 +242,11 @@ class RehearsalServiceImpl(
             .flatMap { it.people.asSequence() }
             .associateBy { it.id }
             .values
+
+    private fun rehearsalNotFound(id: Long) = EntityNotFoundException("Rehearsal with id $id not found")
+
+    private companion object {
+        const val OVERLAP_MESSAGE = "An existing rehearsal coincides with the new one."
+
+    }
 }

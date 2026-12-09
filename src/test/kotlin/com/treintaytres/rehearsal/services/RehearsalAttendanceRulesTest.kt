@@ -8,6 +8,7 @@ import com.treintaytres.rehearsal.models.PersonRehearsal
 import com.treintaytres.rehearsal.models.PersonRehearsalId
 import com.treintaytres.rehearsal.models.Rehearsal
 import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
+import com.treintaytres.rehearsal.repository.RehearsalLocationRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
 import com.treintaytres.shared.service.MailService
 import com.treintaytres.user.models.Group
@@ -61,7 +62,7 @@ class RehearsalAttendanceRulesTest {
     fun `a login without a person reads an empty rehearsal list`() {
         signIn(Role.MUSICIAN, null)
         val rehearsalService = RehearsalServiceImpl(rehearsals, rows, mock(PersonRepository::class.java),
-            mock(GroupRepository::class.java), mock(MailService::class.java))
+            mock(GroupRepository::class.java), mock(RehearsalLocationRepository::class.java), mock(MailService::class.java))
         assertEquals(emptyList<Any>(), rehearsalService.list())
         verifyNoInteractions(rows)
     }

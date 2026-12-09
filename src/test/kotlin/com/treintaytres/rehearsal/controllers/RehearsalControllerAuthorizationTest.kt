@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
-import org.postgresql.geometric.PGpoint
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -105,7 +104,7 @@ class RehearsalControllerAuthorizationTest {
         comment = "",
         date = Instant.parse("2026-01-10T18:00:00Z"),
         duration = LocalTime.of(1, 0),
-        location = PGpoint(0.0, 0.0),
+        locationId = null,
         groupIds = listOf(3L)
     )
 
