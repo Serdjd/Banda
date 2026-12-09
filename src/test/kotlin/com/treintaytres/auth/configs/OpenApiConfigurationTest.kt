@@ -34,6 +34,35 @@ class OpenApiConfigurationTest {
     }
 
     @Test
+    fun `the document version is bumped for the client`() {
+        assertEquals("1.1.0", configuration.inventoryApiDescription().info.version)
+    }
+
+    /**
+     * `Instant` used to reach the client as `type: object` with no properties, so it generated as
+     * `Record<string, never>`; a duration was a bare string with no format. The client generates
+     * its types from these two components, so the shape and the example are the contract.
+     */
+    @Test
+    fun `the wire formats are declared as the client reads them`() {
+        val openApi = openApiWith(protectedPut = true, publicLogin = true)
+
+        configuration.wireFormatsCustomizer().customise(openApi)
+
+        val instant = openApi.components.schemas[OpenApiConfiguration.INSTANT_SCHEMA]
+        assertNotNull(instant)
+        assertEquals("string", instant.type)
+        assertEquals("date-time", instant.format)
+        assertEquals("2026-12-08T20:00:00Z", instant.example)
+
+        val duration = openApi.components.schemas[OpenApiConfiguration.DURATION_SCHEMA]
+        assertNotNull(duration)
+        assertEquals("string", duration.type)
+        assertEquals("partial-time", duration.format)
+        assertEquals("01:30:00", duration.example)
+    }
+
+    @Test
     fun `authenticated operations declare the failures and keep their success response`() {
         val openApi = openApiWith(protectedPut = true, publicLogin = true)
 

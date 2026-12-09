@@ -1,0 +1,4342 @@
+openapi: 3.1.0
+info:
+  title: Inventory API
+  description: |-
+    JSON API for the band inventory, people, groups and rehearsals.
+
+    Every operation except `/auth/**` requires `Authorization: Bearer <token>`.
+    Failures answer `application/problem+json` with a stable `detail` field:
+    401 when the token is missing or invalid, 403 when it is valid but the role
+    is insufficient, 400 for an invalid request, 404 for an unknown resource.
+  version: 1.1.0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /tags/{id}:
+    put:
+      tags:
+      - catalog-controller
+      operationId: updateTag
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - catalog-controller
+      operationId: deactivateTag
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /statuses/{id}:
+    put:
+      tags:
+      - catalog-controller
+      operationId: updateStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - catalog-controller
+      operationId: deactivateStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/{id}:
+    get:
+      tags:
+      - rehearsal-controller
+      operationId: getRehearsal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RehearsalResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - rehearsal-controller
+      operationId: updateRehearsal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RehearsalRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RehearsalUpdateResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - rehearsal-controller
+      operationId: deleteRehearsal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/{id}/state:
+    put:
+      tags:
+      - rehearsal-controller
+      operationId: updateRehearsalState
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RehearsalStateRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RehearsalResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/{id}/response:
+    put:
+      tags:
+      - person-rehearsal-controller
+      operationId: respondToRehearsal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceResponseRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/{id}/attendance:
+    put:
+      tags:
+      - person-rehearsal-controller
+      operationId: takeAttendance
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/AttendanceMarkRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/remove/{id}:
+    put:
+      tags:
+      - rehearsal-controller
+      operationId: removeRehearsalMembers
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: integer
+                format: int64
+              uniqueItems: true
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/add/{id}:
+    put:
+      tags:
+      - rehearsal-controller
+      operationId: addRehearsalMembers
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: integer
+                format: int64
+              uniqueItems: true
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsal-locations/{id}:
+    put:
+      tags:
+      - rehearsal-location-controller
+      operationId: updateRehearsalLocation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RehearsalLocationRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RehearsalLocationResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /played-instrument-types/{id}:
+    put:
+      tags:
+      - catalog-controller
+      operationId: updatePlayedInstrumentType
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - catalog-controller
+      operationId: deactivatePlayedInstrumentType
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /people/{id}:
+    get:
+      tags:
+      - person-controller
+      operationId: person
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PersonResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - person-controller
+      operationId: updatePerson
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonUpsertRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PersonResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /members/me/primary-instrument:
+    put:
+      tags:
+      - member-profile-controller
+      operationId: setOwnPrimaryInstrument
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrimaryInstrumentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MemberProfileResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /members/me/photo:
+    put:
+      tags:
+      - member-photo-controller
+      operationId: uploadOwnPhoto
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MemberPhotoResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /locations/{id}:
+    put:
+      tags:
+      - catalog-controller
+      operationId: updateLocation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - catalog-controller
+      operationId: deactivateLocation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/{id}:
+    get:
+      tags:
+      - item-controller
+      operationId: item
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - item-controller
+      operationId: updateItem
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/{id}/status:
+    put:
+      tags:
+      - item-controller
+      operationId: changeStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusChangeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/{id}/location:
+    put:
+      tags:
+      - item-controller
+      operationId: changeLocation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationChangeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/assignments:
+    put:
+      tags:
+      - item-controller
+      operationId: assign
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonItemAssignmentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssignmentResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/assignments/{personId}/{itemId}/return:
+    put:
+      tags:
+      - item-controller
+      operationId: returnItem
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssignmentResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /groups/{id}:
+    put:
+      tags:
+      - group-controller
+      operationId: updateGroup
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - group-controller
+      operationId: deactivateGroup
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /groups/{id}/leader:
+    put:
+      tags:
+      - group-controller
+      operationId: appointLeader
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupLeaderRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - group-controller
+      operationId: removeLeader
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /categories/{id}:
+    put:
+      tags:
+      - category-controller
+      operationId: updateCategory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - category-controller
+      operationId: deactivateCategory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryRemovedResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /tags:
+    get:
+      tags:
+      - catalog-controller
+      operationId: tags
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - catalog-controller
+      operationId: createTag
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /statuses:
+    get:
+      tags:
+      - catalog-controller
+      operationId: statuses
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - catalog-controller
+      operationId: createStatus
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals:
+    get:
+      tags:
+      - rehearsal-controller
+      operationId: listRehearsals
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PersonRehearsalResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - rehearsal-controller
+      operationId: createRehearsal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RehearsalRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RehearsalResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsal-locations:
+    get:
+      tags:
+      - rehearsal-location-controller
+      operationId: listRehearsalLocations
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RehearsalLocationResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - rehearsal-location-controller
+      operationId: createRehearsalLocation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RehearsalLocationRequestDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RehearsalLocationResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /played-instrument-types:
+    get:
+      tags:
+      - catalog-controller
+      operationId: playedInstrumentTypes
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - catalog-controller
+      operationId: createPlayedInstrumentType
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /people:
+    get:
+      tags:
+      - person-controller
+      operationId: people
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PersonResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - person-controller
+      operationId: createPerson
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonUpsertRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PersonResponseDto"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /locations:
+    get:
+      tags:
+      - catalog-controller
+      operationId: locations
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - catalog-controller
+      operationId: createLocation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogEntryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/uniforms:
+    post:
+      tags:
+      - item-controller
+      operationId: createUniform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UniformCreationDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/instruments:
+    post:
+      tags:
+      - item-controller
+      operationId: createInstrument
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstrumentCreationDto"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /invite:
+    post:
+      tags:
+      - invitation-controller
+      operationId: invite
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InvitationResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /groups:
+    get:
+      tags:
+      - group-controller
+      operationId: groups
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - group-controller
+      operationId: createGroup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /categories:
+    get:
+      tags:
+      - category-controller
+      operationId: categories
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - category-controller
+      operationId: createCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryCreateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /auth/signup:
+    post:
+      tags:
+      - authentication-controller
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterUserRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+      security: []
+  /auth/refresh:
+    post:
+      tags:
+      - authentication-controller
+      operationId: refreshToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+      security: []
+  /auth/login:
+    post:
+      tags:
+      - authentication-controller
+      operationId: authenticate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginUserRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+      security: []
+  /users/me:
+    get:
+      tags:
+      - user-controller
+      operationId: authenticatedUser
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /users/:
+    get:
+      tags:
+      - user-controller
+      operationId: allUsers
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /rehearsals/{id}/members:
+    get:
+      tags:
+      - rehearsal-controller
+      operationId: listRehearsalMembers
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: excluded
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  oneOf:
+                  - $ref: "#/components/schemas/RehearsalPersonResponseDto"
+                  - $ref: "#/components/schemas/Summary"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /members/{id}/profile:
+    get:
+      tags:
+      - member-profile-controller
+      operationId: memberProfile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MemberProfileResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /members/{id}/photo:
+    get:
+      tags:
+      - member-photo-controller
+      operationId: memberPhoto
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /members/me/profile:
+    get:
+      tags:
+      - member-profile-controller
+      operationId: ownProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MemberProfileResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items:
+    get:
+      tags:
+      - item-controller
+      operationId: items
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryItemResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /items/{id}/history:
+    get:
+      tags:
+      - item-controller
+      operationId: itemHistory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItemHistoryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /admin/groups:
+    get:
+      tags:
+      - group-controller
+      operationId: allGroups
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GroupResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /admin/categories:
+    get:
+      tags:
+      - category-controller
+      operationId: allCategories
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /admin/catalogs/{catalog}:
+    get:
+      tags:
+      - catalog-controller
+      operationId: allEntries
+      parameters:
+      - name: catalog
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CatalogEntryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+components:
+  schemas:
+    CatalogEntryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        active:
+          type:
+          - boolean
+          - "null"
+      required:
+      - name
+    CatalogEntryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+        protected:
+          type: boolean
+      required:
+      - active
+      - id
+      - name
+      - protected
+    RehearsalRequestDto:
+      type: object
+      properties:
+        title:
+          type: string
+        comment:
+          type: string
+        date:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        duration:
+          type: string
+          format: partial-time
+          description: "Time of day in `HH:mm:ss`. Example: `01:30:00` for a ninety-minute\
+            \ rehearsal; `01:30` is accepted on input."
+          example: 01:30:00
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        groupIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+      required:
+      - comment
+      - date
+      - duration
+      - groupIds
+      - title
+    ConvocationRecount:
+      type: object
+      properties:
+        retained:
+          type: integer
+          format: int32
+        removed:
+          type: integer
+          format: int32
+        invited:
+          type: integer
+          format: int32
+      required:
+      - invited
+      - removed
+      - retained
+    Member:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        attendance:
+          type: string
+          enum:
+          - INVITED
+          - CONFIRMED
+          - DENIED
+          - ATTENDED
+          - MISSES
+      required:
+      - attendance
+      - id
+      - name
+    PGpoint:
+      type: object
+      properties:
+        type:
+          type: string
+        value:
+          type: string
+        x:
+          type: number
+          format: double
+        "y":
+          type: number
+          format: double
+        isNull:
+          type: boolean
+        location:
+          type: object
+          deprecated: true
+          properties:
+            x:
+              type: number
+              format: double
+            "y":
+              type: number
+              format: double
+          writeOnly: true
+        "null":
+          type: boolean
+    RehearsalLocationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        point:
+          oneOf:
+          - $ref: "#/components/schemas/PGpoint"
+          - type: "null"
+        active:
+          type: boolean
+      required:
+      - active
+      - id
+      - name
+    RehearsalResponseDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        comment:
+          type: string
+        date:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        duration:
+          type: string
+          format: partial-time
+          description: "Time of day in `HH:mm:ss`. Example: `01:30:00` for a ninety-minute\
+            \ rehearsal; `01:30` is accepted on input."
+          example: 01:30:00
+        location:
+          oneOf:
+          - $ref: "#/components/schemas/RehearsalLocationResponse"
+          - type: "null"
+        state:
+          type: string
+          enum:
+          - SCHEDULED
+          - IN_PROGRESS
+          - FINALIZED
+          - CANCELLED
+        musicians:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+        groupIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+      required:
+      - comment
+      - date
+      - duration
+      - groupIds
+      - id
+      - musicians
+      - state
+      - title
+    RehearsalUpdateResponseDto:
+      type: object
+      properties:
+        rehearsal:
+          $ref: "#/components/schemas/RehearsalResponseDto"
+        convocation:
+          $ref: "#/components/schemas/ConvocationRecount"
+      required:
+      - convocation
+      - rehearsal
+    RehearsalStateRequestDto:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - SCHEDULED
+          - IN_PROGRESS
+          - FINALIZED
+          - CANCELLED
+      required:
+      - state
+    AttendanceResponseRequestDto:
+      type: object
+      properties:
+        attendance:
+          type: string
+          enum:
+          - INVITED
+          - CONFIRMED
+          - DENIED
+          - ATTENDED
+          - MISSES
+      required:
+      - attendance
+    AttendanceMarkRequestDto:
+      type: object
+      properties:
+        personId:
+          type: integer
+          format: int64
+        attendance:
+          type: string
+          enum:
+          - INVITED
+          - CONFIRMED
+          - DENIED
+          - ATTENDED
+          - MISSES
+      required:
+      - attendance
+      - personId
+    RehearsalLocationRequestDto:
+      type: object
+      properties:
+        name:
+          type: string
+        point:
+          oneOf:
+          - $ref: "#/components/schemas/PGpoint"
+          - type: "null"
+        active:
+          type:
+          - boolean
+          - "null"
+      required:
+      - name
+    PersonUpsertRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        groupId:
+          type: integer
+          format: int64
+        phone:
+          type: string
+        federated:
+          type: boolean
+        tagIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+        playedInstrumentTypeIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+      required:
+      - federated
+      - fullName
+      - groupId
+      - phone
+      - playedInstrumentTypeIds
+      - tagIds
+    CatalogReferenceResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+      required:
+      - id
+      - name
+    PersonResponseDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        phone:
+          type:
+          - string
+          - "null"
+        federated:
+          type: boolean
+        groupId:
+          type: integer
+          format: int64
+        groupName:
+          type: string
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogReferenceResponse"
+        playedInstrumentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogReferenceResponse"
+      required:
+      - federated
+      - fullName
+      - groupId
+      - groupName
+      - id
+      - playedInstrumentTypes
+      - tags
+    PrimaryInstrumentRequest:
+      type: object
+      properties:
+        playedInstrumentTypeId:
+          type:
+          - integer
+          - "null"
+          format: int64
+    MemberAttendanceYearResponse:
+      type: object
+      properties:
+        year:
+          type: integer
+          format: int32
+        convoked:
+          type: integer
+          format: int32
+        confirmed:
+          type: integer
+          format: int32
+        denied:
+          type: integer
+          format: int32
+        attended:
+          type: integer
+          format: int32
+        missed:
+          type: integer
+          format: int32
+      required:
+      - attended
+      - confirmed
+      - convoked
+      - denied
+      - missed
+      - year
+    MemberProfileInstrumentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        primary:
+          type: boolean
+      required:
+      - id
+      - name
+      - primary
+    MemberProfileResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        photoPath:
+          type:
+          - string
+          - "null"
+        section:
+          type: string
+        playedInstruments:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberProfileInstrumentResponse"
+        attendance:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberAttendanceYearResponse"
+      required:
+      - attendance
+      - fullName
+      - id
+      - playedInstruments
+      - section
+    MemberPhotoResponse:
+      type: object
+      properties:
+        photoPath:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+      required:
+      - contentType
+      - photoPath
+      - size
+    ItemUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        categoryId:
+          type: integer
+          format: int64
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        tagIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+        brand:
+          type:
+          - string
+          - "null"
+        size:
+          type:
+          - string
+          - "null"
+      required:
+      - categoryId
+      - name
+      - tagIds
+    InventoryItemResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        itemType:
+          type: string
+        categoryId:
+          type: integer
+          format: int64
+        category:
+          type: string
+        statusId:
+          type: integer
+          format: int64
+        status:
+          type: string
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        location:
+          type:
+          - string
+          - "null"
+        brand:
+          type:
+          - string
+          - "null"
+        size:
+          type:
+          - string
+          - "null"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogReferenceResponse"
+        assignedTo:
+          type:
+          - string
+          - "null"
+        assignedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+      required:
+      - category
+      - categoryId
+      - code
+      - id
+      - itemType
+      - name
+      - status
+      - statusId
+      - tags
+    StatusChangeRequest:
+      type: object
+      properties:
+        statusId:
+          type: integer
+          format: int64
+        note:
+          type:
+          - string
+          - "null"
+      required:
+      - statusId
+    LocationChangeRequest:
+      type: object
+      properties:
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        note:
+          type:
+          - string
+          - "null"
+    PersonItemAssignmentRequest:
+      type: object
+      properties:
+        personId:
+          type: integer
+          format: int64
+        itemId:
+          type: integer
+          format: int64
+      required:
+      - itemId
+      - personId
+    AssignmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        personId:
+          type: integer
+          format: int64
+        personName:
+          type: string
+        itemId:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        assignedAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        returnedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        assignedById:
+          type: integer
+          format: int64
+        assignedByName:
+          type: string
+      required:
+      - assignedAt
+      - assignedById
+      - assignedByName
+      - id
+      - itemCode
+      - itemId
+      - personId
+      - personName
+    GroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        active:
+          type:
+          - boolean
+          - "null"
+      required:
+      - name
+    GroupResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+        leaderPersonId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        leaderName:
+          type:
+          - string
+          - "null"
+      required:
+      - active
+      - id
+      - name
+    GroupLeaderRequest:
+      type: object
+      properties:
+        personId:
+          type: integer
+          format: int64
+      required:
+      - personId
+    CategoryUpdateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        active:
+          type:
+          - boolean
+          - "null"
+      required:
+      - code
+      - name
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - INSTRUMENT
+          - UNIFORM
+        active:
+          type: boolean
+      required:
+      - active
+      - code
+      - id
+      - name
+      - type
+    UniformCreationDto:
+      type: object
+      properties:
+        categoryId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        size:
+          type: string
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        tagIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+      required:
+      - categoryId
+      - name
+      - size
+      - tagIds
+    InstrumentCreationDto:
+      type: object
+      properties:
+        categoryId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        brand:
+          type: string
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        tagIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+      required:
+      - brand
+      - categoryId
+      - name
+      - tagIds
+    InvitationRequest:
+      type: object
+      properties:
+        inviteeMail:
+          type: string
+        groupId:
+          type: integer
+          format: int64
+      required:
+      - groupId
+      - inviteeMail
+    InvitationResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          format: uuid
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        expiresAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+      required:
+      - createdAt
+      - createdBy
+      - expiresAt
+      - token
+    CategoryCreateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - INSTRUMENT
+          - UNIFORM
+      required:
+      - code
+      - name
+      - type
+    RegisterUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        username:
+          type: string
+        surnames:
+          type: string
+        invitationToken:
+          type: string
+        phone:
+          type: string
+        playedInstrumentTypeIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+      required:
+      - email
+      - invitationToken
+      - password
+      - phone
+      - playedInstrumentTypeIds
+      - surnames
+      - username
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        tokenExpiresIn:
+          type: integer
+          format: int64
+        refreshToken:
+          type: string
+      required:
+      - refreshToken
+      - token
+      - tokenExpiresIn
+    RefreshTokenRequest:
+      type: object
+      properties:
+        refreshToken:
+          type:
+          - string
+          - "null"
+        userAgent:
+          type:
+          - string
+          - "null"
+        ipAddress:
+          type:
+          - string
+          - "null"
+    LoginUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+      - email
+      - password
+    UserProfileResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        email:
+          type: string
+      required:
+      - email
+      - id
+      - name
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - INSTRUMENT
+          - UNIFORM
+        active:
+          type: boolean
+      required:
+      - active
+      - code
+      - id
+      - name
+      - type
+    GrantedAuthority:
+      type: object
+      properties:
+        authority:
+          type: string
+    Group:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+        leader:
+          oneOf:
+          - $ref: "#/components/schemas/User"
+          - type: "null"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/Person"
+          uniqueItems: true
+      required:
+      - active
+      - id
+      - name
+      - people
+    Item:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        serialCode:
+          type: integer
+          format: int64
+        category:
+          $ref: "#/components/schemas/Category"
+        status:
+          $ref: "#/components/schemas/ItemStatus"
+        location:
+          oneOf:
+          - $ref: "#/components/schemas/Location"
+          - type: "null"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+          uniqueItems: true
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemAssignment"
+          uniqueItems: true
+      required:
+      - assignments
+      - category
+      - id
+      - name
+      - serialCode
+      - status
+      - tags
+    ItemAssignment:
+      type: object
+      properties:
+        id:
+          type:
+          - integer
+          - "null"
+          format: int64
+        item:
+          $ref: "#/components/schemas/Item"
+        person:
+          $ref: "#/components/schemas/Person"
+        assignedAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        returnedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        assignedByUser:
+          oneOf:
+          - $ref: "#/components/schemas/User"
+          - type: "null"
+      required:
+      - assignedAt
+      - item
+      - person
+    ItemStatus:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+        isProtected:
+          type: boolean
+        protected:
+          type: boolean
+          writeOnly: true
+      required:
+      - active
+      - id
+      - isProtected
+      - name
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+      required:
+      - active
+      - id
+      - name
+    Person:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        phone:
+          type: string
+        federated:
+          type: boolean
+        photoUrl:
+          type:
+          - string
+          - "null"
+        primaryPlayedInstrumentType:
+          oneOf:
+          - $ref: "#/components/schemas/PlayedInstrumentType"
+          - type: "null"
+        user:
+          oneOf:
+          - $ref: "#/components/schemas/User"
+          - type: "null"
+        itemAssignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemAssignment"
+          uniqueItems: true
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+          uniqueItems: true
+        playedInstrumentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayedInstrumentType"
+          uniqueItems: true
+        group:
+          $ref: "#/components/schemas/Group"
+      required:
+      - federated
+      - fullName
+      - group
+      - id
+      - itemAssignments
+      - phone
+      - playedInstrumentTypes
+      - tags
+    PlayedInstrumentType:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+      required:
+      - active
+      - id
+      - name
+    Tag:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        active:
+          type: boolean
+      required:
+      - active
+      - id
+      - name
+    User:
+      type: object
+      properties:
+        id:
+          type:
+          - integer
+          - "null"
+          format: int64
+        email:
+          type:
+          - string
+          - "null"
+        pass:
+          type:
+          - string
+          - "null"
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - GROUP_LEADER
+          - MUSICIAN
+        createdAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        updateAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        active:
+          type: boolean
+        person:
+          $ref: "#/components/schemas/Person"
+        authorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/GrantedAuthority"
+        isAccountNonExpired:
+          type: boolean
+        isCredentialsNonExpired:
+          type: boolean
+        username:
+          type: string
+        password:
+          type: string
+        isAdmin:
+          type: boolean
+        isAccountNonLocked:
+          type: boolean
+        name:
+          type: string
+        isEnabled:
+          type: boolean
+      required:
+      - active
+      - authorities
+      - createdAt
+      - isAccountNonExpired
+      - isAccountNonLocked
+      - isAdmin
+      - isCredentialsNonExpired
+      - isEnabled
+      - name
+      - person
+      - role
+      - updateAt
+      - username
+    PersonRehearsalResponseDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        date:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        state:
+          type: string
+        attendance:
+          type: string
+      required:
+      - attendance
+      - date
+      - id
+      - state
+      - title
+    RehearsalPersonResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+      required:
+      - id
+      - name
+    RehearsalPersonResponseDto:
+      allOf:
+      - $ref: "#/components/schemas/RehearsalPersonResponse"
+      - type: object
+        properties:
+          attendance:
+            type: string
+          registerAt:
+            type: string
+            format: date-time
+            description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+              \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+              \ and stored as the same instant. A numeric epoch is accepted as epoch\
+              \ seconds too."
+            example: 2026-12-08T20:00:00Z
+      required:
+      - attendance
+      - id
+      - name
+      - registerAt
+    Summary:
+      allOf:
+      - $ref: "#/components/schemas/RehearsalPersonResponse"
+      required:
+      - id
+      - name
+    ItemHistoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        changedAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        action:
+          type: string
+        memberId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        memberName:
+          type:
+          - string
+          - "null"
+        locationId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        location:
+          type:
+          - string
+          - "null"
+        statusId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        status:
+          type:
+          - string
+          - "null"
+        note:
+          type:
+          - string
+          - "null"
+      required:
+      - action
+      - changedAt
+      - id
+    CategoryRemovedResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+      required:
+      - id
+      - name
+    Instant:
+      type: string
+      format: date-time
+      description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+        \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted and\
+        \ stored as the same instant. A numeric epoch is accepted as epoch seconds\
+        \ too."
+      example: 2026-12-08T20:00:00Z
+    LocalTime:
+      type: string
+      format: partial-time
+      description: "Time of day in `HH:mm:ss`. Example: `01:30:00` for a ninety-minute\
+        \ rehearsal; `01:30` is accepted on input."
+      example: 01:30:00
+    ProblemDetail:
+      type: object
+      description: Stable failure body. `detail` is always present; the client reads
+        it directly.
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+          example: Forbidden
+        status:
+          type: integer
+          format: int32
+          example: 403
+        detail:
+          type: string
+          example: Access Denied
+        instance:
+          type: string
+          example: /items/4
+        description:
+          type: string
+          example: You are not allowed to access this resource
+      required:
+      - status
+      - detail
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: Access token returned by `POST /auth/login`.
+      scheme: bearer
+      bearerFormat: JWT

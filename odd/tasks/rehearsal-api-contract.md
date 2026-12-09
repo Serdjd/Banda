@@ -1,0 +1,109 @@
+# Rehearsal API contract — five front requests before Block 1
+Branch: `feat/rehearsal-api-contract`. Delivery: `ask-on-risk`. Test runner: `./gradlew test` (needs the PostgreSQL 18 at `192.168.0.253:5432/db`, reachable).
+
+Objective: close the five contract gaps the `vdc_react` client reported against `auth-openapi.yaml` v1.0.0, and produce a regenerated document for that client. Scope is the rehearsal domain plus a new, separate venue catalog. No change to the item flow.
+
+## Specs
+
+### S1 — A venue catalog of its own, with coordinates
+User decision (verbatim): «la opción a me gusta, pero no hay que mezclar ubicaciones, son distintas» and «El líder elige del catálogo /locations».
+Acceptance: a new table `rehearsal_location(id, name, point, active)` and entity `RehearsalLocation` hold rehearsal venues with a name and an optional geometric point (`point`, reusing the existing `PgPointUserType`). The item catalog `location` (`inventory.models.Location`) is **not** modified: no `point` column, no new mapping, no change to `Item` or to the item DTOs. The two catalogs never mix rows.
+Endpoint `GET /rehearsal-locations` lists them (any authenticated user), `POST /rehearsal-locations` creates `{name, point?}` and `PUT /rehearsal-locations/{id}` edits `{name, point?, active}` (ADMIN, GROUP_LEADER). A duplicate `name` answers 400. A blank `name` answers 400.
+Checks: create → list round-trip returns the name and `{x, y}`; a duplicate name is rejected and no second row exists; `Location` (`/locations`) answers exactly as before the change.
+
+### S2 — The rehearsal references a venue
+User decision (verbatim): «El líder elige del catálogo /locations».
+Acceptance: `ensayo` gains `location_id bigint NULL REFERENCES rehearsal_location(id)`; `Rehearsal.location` becomes `RehearsalLocation?` and stops mapping the legacy `ensayo.location point` column. The legacy column is kept and made nullable by the migration — the existing point data is **not** dropped and no catalog row is fabricated from it, because a point has no name to derive. `RehearsalRequestDto.location` (`PGpoint`) is replaced by `locationId: Long?`. `RehearsalResponseDto.location` becomes `{id, name, point}` or `null`.
+An unknown `locationId` on create or edit answers 404 with a `detail` naming the id. `locationId: null` is accepted (a legado rehearsal keeps no venue).
+Checks: create with `locationId` returns the nested venue; create with an unknown id is 404 and creates no row; a rehearsal created without `locationId` still round-trips with `location: null`.
+
+### S3 — `GET /rehearsals/{id}` returns the full detail
+Acceptance: any authenticated user reads `RehearsalResponseDto` (`id, title, comment, date, duration, location, state, musicians[], groupIds[]`). `musicians[]` carries **every convoked person**, `{id, name, attendance}`, with the attendance each one has right now — never the caller's row only. `groupIds[]` carries the sections recorded in `ensayo_group` for that rehearsal (empty for a rehearsal that predates the table). An unknown or foreign id answers 404 with the standard `ProblemDetail`.
+Checks: a rehearsal seeded with three convoked persons and two marks returns all three with their own values; `groupIds` matches `ensayo_group`; an unknown id is 404 and the body carries `detail`.
+
+### S4 — `PUT /rehearsals/{id}` edits and reconciles the convocation
+User decision (verbatim): «PUT reconcilia grupos», plus the preview «Sigue: fila intacta (attendance igual) / Sale: fila borrada (se pierde la marca) / Entra: fila nueva en INVITED / Respuesta: recount de afectados».
+Acceptance: the body is the same `RehearsalRequestDto` as `POST /rehearsals` (full replace, not partial). Title, comment, date, duration and `locationId` are overwritten; `state` and `createdBy` are preserved. After the edit the convoked set is exactly the union of the persons of the new `groupIds` and `ensayo_group` is rewritten to those groups: a person in both sets keeps the row **and its attendance**, a person who left loses the row, a person who entered gets a row in `INVITED`. The response is `RehearsalUpdateResponseDto` = `{rehearsal: RehearsalResponseDto, convocation: {retained, removed, invited}}` so the client can report what it changed. No email is sent by an edit. The overlap check runs again and must exclude the rehearsal being edited.
+Checks: editing only the title leaves every attendance row untouched and reports `retained = N, removed = 0, invited = 0`; removing a section deletes exactly its persons' rows and leaves the other marks intact; adding a section inserts only newcomers in `INVITED`; saving a rehearsal onto its own date succeeds, while saving it onto another rehearsal's slot answers 400; an unknown id is 404.
+
+### S5 — The state is moved by an operation
+User decision (verbatim): «Igual pero con reapertura (corrección)».
+Acceptance: `PUT /rehearsals/{id}/state` takes `{state}` (ADMIN, GROUP_LEADER) and answers the full `RehearsalResponseDto`. Allowed transitions: `SCHEDULED → IN_PROGRESS | CANCELLED`, `IN_PROGRESS → FINALIZED | CANCELLED`, `FINALIZED → IN_PROGRESS`, `CANCELLED → SCHEDULED`. Re-sending the current state is a 200 no-op. Any other transition answers 400 with a `detail` that names the current state, the requested one and the allowed ones. Attendance rows are never touched by a state change. An unknown id is 404.
+Checks: each allowed edge moves the state; a re-send is a no-op 200; one forbidden edge per state answers 400 with a detail listing the allowed targets; a state change leaves `person_ensayo` untouched; `MUSICIAN` gets 403.
+
+### S6 — The wire format of `Instant` and `duration` is documented and asserted
+Acceptance: the generated document types `Instant` as `type: string, format: date-time` with the example `2026-12-08T20:00:00Z` instead of the present `type: object` with no properties. `duration` keeps `format: partial-time` and gains the example `01:30`. A test asserts the exact bytes the app produces for `date` and `duration` in a response, and that a request written as `2026-12-08T20:00:00Z` and as an offset form are both accepted and stored as the same instant. A numeric epoch is accepted only if the running configuration accepts it — the test observes it, and the document states what was observed, not what is assumed.
+Checks: the JSON captured from a real response matches the documented examples; both ISO forms are accepted; the assertion on the epoch form matches the observed behaviour and is written as such.
+
+### S7 — The failure contract and the operation ids reach the client
+Acceptance: the regenerated document carries `ProblemDetail` in `components.schemas` and, on every authenticated operation, the 400/401/403/404 responses referencing it — the customizer at `auth/configs/OpenApiConfiguration.kt` already declares them, so their absence means the generation step, not the contract, must be fixed. Every rehearsal and rehearsal-location operation declares an explicit `@Operation(operationId=...)` so the client's generated names are stable: `createRehearsal`, `listRehearsals`, `getRehearsal`, `updateRehearsal`, `deleteRehearsal`, `updateRehearsalState`, `takeAttendance`, `respondToRehearsal`, `listRehearsalMembers`, `addRehearsalMembers`, `removeRehearsalMembers`, `listRehearsalLocations`, `createRehearsalLocation`, `updateRehearsalLocation`.
+Delivery: the regenerated YAML lands at `docs/api/auth-openapi.yaml` in this repository and is accompanied in the Log by the list of operation ids added, renamed and removed relative to `vdc_react`'s vendored `1.0.0`.
+Checks: the generated file contains the fourteen operation ids, `ProblemDetail` and the four failure responses; `info.version` is bumped.
+
+## Tasks
+
+| ID | Spec | Route | Commit |
+| --- | --- | --- | --- |
+| T1 | S1, S2 (storage) — `V6__rehearsal_location.sql`, `RehearsalLocation`, repository, `Rehearsal.location` FK | worker | `a0a97ce` |
+| T2 | S1 (routes) — `/rehearsal-locations` GET/POST/PUT + DTOs + tests | worker | `a0a97ce` |
+| T3 | S2, S3 (shapes) — `RehearsalRequestDto.locationId`, `RehearsalResponseDto.location`/`groupIds`, `POST` adapted + tests | worker | `a0a97ce` |
+| T4 | S3 — `GET /rehearsals/{id}` + service detail query + tests | worker | `588a706` |
+| T5 | S4 — `PUT /rehearsals/{id}` with reconciliation, recount, overlap exclusion + tests | worker | `588a706` |
+| T6 | S5 — `PUT /rehearsals/{id}/state` with the transition table + tests | worker | `588a706` |
+| T7 | S6, S7 — `Instant`/`duration` schema and examples, operation ids, failure contract | worker | `588a706` (operation ids), docs commit (schemas) |
+| T8 | S7 (delivery) — regenerate `docs/api/auth-openapi.yaml` and the operation-id diff | parent | docs commit |
+
+Slice boundaries, recorded because each commit is past the ~400-line review slice: `a0a97ce`
+carries S1+S2 (1027 lines, most of it the catalog and venue tests); `588a706` carries S3+S4+S5
+(1146 lines, three routes that the planilla needs as one flow, each with its own test class);
+the docs commit carries the generated document and this file.
+
+## Log
+
+L1 — Request received verbatim from the `vdc_react` session (2026-12-08):
+
+> Contrato de ensayos — cinco pedidos del front (vdc_react) antes de implementar el Bloque 1
+>
+> Vengo del front `vdc_react` (Next 16). Estamos sincronizados con la spec que exportaste: `auth-openapi.yaml` v1.0.0, 62 operationIds, 45 paths, 63 schemas, vendoreada en `docs/api/auth-openapi.yaml`, y de ella generamos `src/lib/api/schema.d.ts`. Estoy por implementar ensayos y asistencia. Estos cinco puntos me bloquean o me fuerzan a adivinar; todos con evidencia de tu propia spec (líneas de la copia vendoreada).
+>
+> CONTEXTO DE PRODUCTO QUE CAMBIA EL PEDIDO 1
+> La app es de gestión primero. El dueño crea las personas (con teléfono) y recién después esas personas se registran; el registro pide el teléfono y linkea `User` ↔ `Person`. Por eso la asistencia NUNCA puede ser "la del usuario autenticado": tiene que ser la de cada persona convocada, leída por un ADMIN o GROUP_LEADER que no es el músico. Si el read devuelve solo la marca de quien llama, no me sirve.
+>
+> 1) `GET /rehearsals/{id}` — falta el read de detalle. Hoy en `/rehearsals/{id}` solo hay `DELETE` (185-201). El detalle completo solo sale de la respuesta del `POST`, y `GET /rehearsals` devuelve `PersonRehearsalResponseDto[]` (`id, title, date, state, attendance`): sin `comment`, `duration`, `location` ni `musicians[]`. Necesito `GET /rehearsals/{id}` → `RehearsalResponseDto` (`id, title, comment, date, duration, location, state, musicians[]`), y que `musicians[]` traiga `{id, name, attendance}` de TODAS las personas convocadas. Sumá `groupIds` si es barato: la convocatoria es por grupo y quiero mostrar de dónde salió la nómina. Impacto: sin esto no puedo reabrir la planilla con las marcas ya puestas (solo lectura + corrección) ni calcular qué ensayos del mes quedaron sin registrar.
+>
+> 2) Mover el estado del ensayo. `state` existe con enum `SCHEDULED/IN_PROGRESS/FINALIZED/CANCELLED` (1585-1588) pero ninguna operación lo cambia. Elegí una y decime cuál: a) `PUT /rehearsals/{id}/state` con `{state}`, transiciones permitidas y quién puede hacerlas; o b) si el estado se deriva, la regla exacta. Impacto: hoy derivo los tres modos de la planilla del reloj del navegador, y `CANCELLED` solo es alcanzable borrando.
+>
+> 3) Ubicación del ensayo: necesita nombre, y el catálogo necesita coordenadas. La misma idea está modelada de dos formas: `Item.location` → `Location` (`{id, name, active}`, 1300-1312), pero `RehearsalRequestDto.location` y `RehearsalResponseDto.location` → `PGpoint` (`x, y, isNull, type, value`, 1499-1516), sin nombre. La UI que vamos a construir es un botón con el NOMBRE de la ubicación que al pulsarlo abre la app de mapas del dispositivo en ese punto. Decisión del owner: sin mapa embebido. Eso pide dos cosas que hoy no existen juntas: un nombre en la ubicación del ensayo → `PGpoint` no lo tiene; coordenadas en la ubicación del catálogo → `Location` tampoco las tiene. Pedido, en orden de preferencia: a) `RehearsalResponseDto.location` → `Location` (nombre) más el punto cuando exista —dos campos, o `Location.point` nullable—, y `RehearsalRequestDto` aceptando `locationId` en vez de exigir un `PGpoint` completo. Queda alineado con items. Ojo: agregar `point` a `Location` toca también el flujo de ítems, decime si eso te complica. b) Si preferís un solo campo: `PGpoint` gana `name`, y el request acepta nombre + x/y. Y decidime quién produce el punto: ¿el líder elige del catálogo de `/locations`, lo escribe a mano, o es el GPS del dispositivo al crear el ensayo?
+>
+> 4) Editar un ensayo: falta la operación. Hay `POST /rehearsals` (alta) y `DELETE /rehearsals/{id}`, pero no hay forma de corregir título, comentario, fecha, duración, ubicación ni grupos de un ensayo ya creado. Un ensayo mal cargado hoy solo se arregla borrando y rehaciendo, y eso se lleva la asistencia. Necesito `PUT /rehearsals/{id}` con el mismo `RehearsalRequestDto` (o `PATCH` con campos opcionales, decime cuál preferís), y qué pasa con las marcas de asistencia ya tomadas al cambiar `groupIds` (¿se conservan las de quienes siguen, se pierden las de quienes salen?).
+>
+> 5) Formato de cable de `Instant` y errores documentados. `Instant` está declarado `type: object` sin propiedades, así que el cliente lo genera como `Record<string, never>` y castea. Necesito un ejemplo real de request aceptado para `date`: ¿ISO-8601 UTC (`2026-12-08T20:00:00Z`), con offset, o epoch? ¿Y `duration` como `partial-time` (`01:30`)? Aparte: la spec nueva viene sin `ProblemDetail`, sin respuestas 4xx y sin `securitySchemes`. Mi clasificador lee el cuerpo como `unknown`, así que no se rompe, pero el mapeo de copy (inválido / sin permiso / no encontrado / error del servidor) depende de que documentes `detail` y los códigos por operación.
+>
+> CÓMO ME DEVOLVÉS LA RESPUESTA: El `auth-openapi.yaml` actualizado (o el diff) más la lista de `operationId` renombrados, eliminados y nuevos. Mi cliente se genera desde la spec, así que con eso regenero tipos y wrappers en una sola pasada. Si alguno de los cinco no es viable, decime igual cuál y por qué: diseño en consecuencia en vez de asumir.
+
+L2 — Decisions taken by the owner in this session (verbatim answers):
+- Item 3: «la opción a me gusta, pero no hay que mezclar ubicaciones, son distintas».
+- Item 3b: «El líder elige del catálogo /locations».
+- Item 2: «Igual pero con reapertura (corrección)».
+- Item 4: «PUT reconcilia grupos» with the preview «Sigue: fila intacta (attendance igual) / Sale: fila borrada (se pierde la marca) / Entra: fila nueva en INVITED / Respuesta: recount de afectados».
+
+L3 — Explorer evidence (2026-12-08), from `gentle-ai-explore`:
+- `GET /rehearsals/{id}`, `PUT /rehearsals/{id}` and any state operation do not exist. `RehearsalController.kt:19-77` has `create`, `addPersons`, `removePersons`, `delete`, `list`, `listPersons`.
+- `RehearsalRequestDto.kt:16-24` types `location: PGpoint` with `PgPointDeserializer`; `RehearsalResponseDto.kt:12-27` types `location: PGpoint` and has no `groupIds`.
+- `Rehearsal.kt:32-34` maps `location: PGpoint` over `columnDefinition = "point"`; `V1__baseline.sql:138` declares `location point NOT NULL`. `inventory/models/Location.kt:12-22` has `id, name, active` and no coordinates.
+- `state` is never written after insert (only the entity default at `Rehearsal.kt:39`).
+- `PersonRehearsalServiceImpl.takeAttendance` already writes per `personId`; the caller-scoped write is `respond`.
+- No `@Operation` annotation exists anywhere in `src/main`, so springdoc derives operation ids from method names.
+- The document is served at runtime by springdoc only; nothing in this repository writes `auth-openapi.yaml`, and `docs/` does not exist.
+- `vdc_react`'s vendored copy was generated from an older build: `Instant` is `object{}`, and `components.schemas.ProblemDetail` and every 4xx response are absent although `OpenApiConfiguration.kt` declares them in this tree.
+- Tests: `@SpringBootTest` + `@Transactional` + `MockMvcBuilders.standaloneSetup(realController)` with raw SQL seeds through `JdbcTemplate`; a live PostgreSQL is required (`application.yml:5-9`).
+
+L4 — Implementation evidence (worker, 2026-12-09), and the two observations that corrected S6:
+- TDD: 13 venue tests and 7 detail/wire-format tests observed RED first; the first captured response showed `"duration":"01:30:00"` where the spec text expected `01:30`, so the documented example follows the observation.
+- Wire format observed through the app's own HTTP stack: `date` is answered `2026-12-08T20:00:00Z`; the offset form `2026-12-08T21:00:00+01:00` is accepted and stored as the same instant; a numeric epoch (`1796760000`) is accepted as epoch seconds — the spec text assumed rejection and was wrong, so the document states acceptance.
+- Focused runs green: venues 14, detail+wire 7, update 9, state 6, document+openapi 11, preserved suites (convocation 8, deletion 8, members 5, authorization, attendance 13, attendance rules 3, migrations) all green.
+
+L5 — Parent corrections after reviewing the delivered diff:
+- `RehearsalLocationResponse` gained `active`. The list returns retired venues so a leader can reopen one; without the flag the client could not filter them out of the picker.
+- `POST /rehearsals` on a taken slot now throws `InvalidRequestException` (400 with the message as `detail`) instead of a bare `Exception` (500). The create path is the one the client uses most, and a 500 there is a contract gap of exactly the kind request 5 named; `RehearsalConvocationTest` now pins the type as well as the message.
+- Slice boundaries and commits recorded in the Tasks section. `588a706` keeps the three new operations together because the planilla uses them as one flow.
