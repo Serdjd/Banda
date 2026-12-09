@@ -28,6 +28,7 @@ interface PersonRehearsalRepository: JpaRepository<PersonRehearsal, PersonRehear
                 " pr.rehearsal.title," +
                 " pr.rehearsal.date," +
                 " cast(pr.rehearsal.state as string)," +
+                " cast(pr.response as string)," +
                 " cast(pr.attendance as string) " +
             "from PersonRehearsal pr where pr.person.id=:personId"
     )
@@ -36,6 +37,7 @@ interface PersonRehearsalRepository: JpaRepository<PersonRehearsal, PersonRehear
     @Query(
         "Select pr.person.id," +
                 " pr.person.fullName, " +
+                " cast(pr.response as string), " +
                 " cast(pr.attendance as string), " +
                 " pr.registerAt " +
                 "from PersonRehearsal pr where pr.rehearsal.id=:rehearsalId"

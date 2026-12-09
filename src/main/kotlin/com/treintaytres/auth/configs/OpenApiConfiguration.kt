@@ -45,7 +45,7 @@ class OpenApiConfiguration {
         .info(
             Info()
                 .title("Inventory API")
-                .version("1.1.0")
+                .version("1.2.0")
                 .description(
                     """
                     JSON API for the band inventory, people, groups and rehearsals.

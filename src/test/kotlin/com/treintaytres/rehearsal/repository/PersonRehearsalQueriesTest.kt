@@ -45,7 +45,8 @@ class PersonRehearsalQueriesTest {
             REHEARSAL_ID, MEMBER_USER_ID
         )
         jdbc.update(
-            "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) VALUES (?, ?, 'ATTENDED', ?)",
+            "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) "
+                + "VALUES (?, ?, 'CONFIRMED', 'ATTENDED', ?)",
             MEMBER_ID, REHEARSAL_ID, Timestamp.from(REGISTERED_AT)
         )
     }
@@ -57,7 +58,8 @@ class PersonRehearsalQueriesTest {
         assertEquals(1, people.size)
         assertEquals(MEMBER_ID, people.single().id)
         assertEquals("Queried Member", people.single().name)
-        assertEquals("ATTENDED", people.single().attendance)
+        assertEquals("CONFIRMED", people.single().response, "the projection reads the member's answer")
+        assertEquals("ATTENDED", people.single().attendance, "and the leader's mark")
         assertEquals(REGISTERED_AT, people.single().registerAt)
     }
 
@@ -68,6 +70,7 @@ class PersonRehearsalQueriesTest {
         assertEquals(1, rehearsals.size)
         assertEquals(REHEARSAL_ID, rehearsals.single().id)
         assertEquals("Queried Rehearsal", rehearsals.single().title)
+        assertEquals("CONFIRMED", rehearsals.single().response, "the list carries the answer too")
         assertEquals("ATTENDED", rehearsals.single().attendance)
     }
 

@@ -130,7 +130,7 @@ class RehearsalServiceImpl(
      * One rehearsal in full, for any authenticated reader.
      *
      * `musicians` is read from `person_ensayo`, so the organiser reopening the sheet sees every
-     * convoked person's own mark instead of their own row.
+     * convoked person's own answer and their own mark instead of their own row.
      */
     @Transactional(readOnly = true)
     override fun detail(id: Long): RehearsalResponseDto {
@@ -293,6 +293,7 @@ class RehearsalServiceImpl(
                 RehearsalResponseDto.Member(
                     id = it.person.id,
                     name = it.person.fullName,
+                    response = it.response,
                     attendance = it.attendance
                 )
             },

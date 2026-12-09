@@ -46,6 +46,9 @@ import org.springframework.transaction.annotation.Transactional
  * pierde la marca) / Entra: fila nueva en INVITED / Respuesta: recount de afectados». Every case
  * here is asserted against the stored `person_ensayo` rows as well as the response, because a
  * recount that does not match what was written is worse than no recount at all.
+ *
+ * The fixture stores both facts per row — the member's answer and the leader's mark — because a
+ * row that stays must keep both, not just one of them.
  */
 @SpringBootTest
 @Transactional
@@ -113,14 +116,14 @@ class RehearsalUpdateRouteTest {
             jdbc.update("INSERT INTO ensayo_group (ensayo_id, group_id) VALUES (?, ?)", REHEARSAL_ID, groupId)
         }
         listOf(
-            MEMBER_A1 to "ATTENDED",
-            MEMBER_A2 to "INVITED",
-            MEMBER_B1 to "CONFIRMED"
-        ).forEach { (personId, attendance) ->
+            Triple(MEMBER_A1, "CONFIRMED", "ATTENDED"),
+            Triple(MEMBER_A2, "INVITED", "PENDING"),
+            Triple(MEMBER_B1, "CONFIRMED", "PENDING")
+        ).forEach { (personId, response, attendance) ->
             jdbc.update(
-                "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) " +
-                "VALUES (?, ?, CAST(? AS attendance), CAST(? AS timestamptz))",
-                personId, REHEARSAL_ID, attendance, Timestamp.from(REGISTERED_AT)
+                "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) " +
+                "VALUES (?, ?, CAST(? AS member_response), CAST(? AS attendance_mark), CAST(? AS timestamptz))",
+                personId, REHEARSAL_ID, response, attendance, Timestamp.from(REGISTERED_AT)
             )
         }
 
@@ -189,6 +192,7 @@ class RehearsalUpdateRouteTest {
 
         assertEquals(setOf(MEMBER_A1, MEMBER_A2), rows(REHEARSAL_ID).keys, "the section that left lost its rows")
         assertEquals("ATTENDED", rows(REHEARSAL_ID).getValue(MEMBER_A1).attendance, "a mark that stays is untouched")
+        assertEquals("CONFIRMED", rows(REHEARSAL_ID).getValue(MEMBER_A1).response, "and so does the answer beside it")
         assertEquals(setOf(GROUP_A), convokedGroups(REHEARSAL_ID), "and the convocation is rewritten")
     }
 
@@ -208,7 +212,8 @@ class RehearsalUpdateRouteTest {
         after.filterKeys { it in before.keys }.forEach { (personId, row) ->
             assertEquals(before.getValue(personId), row, "person $personId kept both their mark and their register_at")
         }
-        assertEquals("INVITED", after.getValue(MEMBER_C1).attendance, "a newcomer starts as INVITED")
+        assertEquals("INVITED", after.getValue(MEMBER_C1).response, "a newcomer starts as INVITED")
+        assertEquals("PENDING", after.getValue(MEMBER_C1).attendance, "with no mark recorded")
         assertEquals(setOf(GROUP_A, GROUP_B, GROUP_C), convokedGroups(REHEARSAL_ID))
     }
 
@@ -329,8 +334,15 @@ class RehearsalUpdateRouteTest {
     private fun body(result: MvcResult): JsonNode = jacksonObjectMapper().readTree(result.response.contentAsString)
 
     private fun rows(rehearsalId: Long): Map<Long, Row> = jdbc.query(
-        "SELECT person_id, attendance::text, register_at FROM person_ensayo WHERE ensayo_id = ? ORDER BY person_id",
-        { rs, _ -> Row(rs.getLong("person_id"), rs.getString("attendance"), rs.getTimestamp("register_at")?.toInstant()) },
+        "SELECT person_id, response::text, attendance::text, register_at FROM person_ensayo WHERE ensayo_id = ? ORDER BY person_id",
+        { rs, _ ->
+            Row(
+                rs.getLong("person_id"),
+                rs.getString("response"),
+                rs.getString("attendance"),
+                rs.getTimestamp("register_at")?.toInstant()
+            )
+        },
         rehearsalId
     ).associateBy { it.personId }
 
@@ -356,7 +368,7 @@ class RehearsalUpdateRouteTest {
         )
     }
 
-    private data class Row(val personId: Long, val attendance: String, val registerAt: Instant?)
+    private data class Row(val personId: Long, val response: String, val attendance: String, val registerAt: Instant?)
 
     class RecordingMailService : MailService {
         private val sent = CopyOnWriteArrayList<List<String>>()

@@ -72,7 +72,8 @@ class TakeAttendanceWriteTest {
         )
         listOf(ACTOR_PERSON, MEMBER_A, MEMBER_B, MEMBER_C).forEach { personId ->
             jdbc.update(
-                "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) VALUES (?, ?, 'INVITED', ?)",
+                "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) "
+                    + "VALUES (?, ?, 'INVITED', 'PENDING', ?)",
                 personId, REHEARSAL_ID, Timestamp.from(REGISTERED_AT)
             )
         }
@@ -102,17 +103,18 @@ class TakeAttendanceWriteTest {
             rows.keys,
             "attendance taking must not add or remove rows"
         )
-        assertEquals(Attendance.INVITED.name, rows.getValue(ACTOR_PERSON).attendance, "the actor's row must be untouched")
+        assertEquals(Attendance.PENDING.name, rows.getValue(ACTOR_PERSON).attendance, "the actor's row must be untouched")
         assertEquals(Attendance.ATTENDED.name, rows.getValue(MEMBER_A).attendance)
         assertEquals(Attendance.MISSES.name, rows.getValue(MEMBER_B).attendance)
         assertEquals(Attendance.ATTENDED.name, rows.getValue(MEMBER_C).attendance)
         assertEquals(
             setOf(MEMBER_A, MEMBER_B, MEMBER_C),
-            rows.values.filter { it.attendance != Attendance.INVITED.name }.map { it.personId }.toSet(),
+            rows.values.filter { it.attendance != Attendance.PENDING.name }.map { it.personId }.toSet(),
             "exactly the three submitted members must change"
         )
         rows.values.forEach { row ->
             assertEquals(REGISTERED_AT, row.registerAt, "marking attendance must not rewrite register_at")
+            assertEquals("INVITED", row.response, "a mark never writes the member's answer")
         }
     }
 
@@ -141,8 +143,15 @@ class TakeAttendanceWriteTest {
     }
 
     private fun rows(): Map<Long, Row> = jdbc.query(
-        "SELECT person_id, attendance::text, register_at FROM person_ensayo WHERE ensayo_id = ? ORDER BY person_id",
-        { rs, _ -> Row(rs.getLong("person_id"), rs.getString("attendance"), rs.getTimestamp("register_at")?.toInstant()) },
+        "SELECT person_id, response::text, attendance::text, register_at FROM person_ensayo WHERE ensayo_id = ? ORDER BY person_id",
+        { rs, _ ->
+            Row(
+                rs.getLong("person_id"),
+                rs.getString("response"),
+                rs.getString("attendance"),
+                rs.getTimestamp("register_at")?.toInstant()
+            )
+        },
         REHEARSAL_ID
     ).associateBy { it.personId }
 
@@ -159,7 +168,7 @@ class TakeAttendanceWriteTest {
         )
     }
 
-    private data class Row(val personId: Long, val attendance: String, val registerAt: Instant?)
+    private data class Row(val personId: Long, val response: String, val attendance: String, val registerAt: Instant?)
 
     private companion object {
         const val GROUP_ID = 930001L

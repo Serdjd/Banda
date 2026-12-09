@@ -38,7 +38,7 @@ class RehearsalAttendanceRulesTest {
             service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED, STRANGER to Attendance.ATTENDED))
         }
         assertEquals("Person $STRANGER is not convoked to rehearsal $REHEARSAL", thrown.message)
-        assertEquals(Attendance.INVITED, convoked.attendance, "a refused batch must not touch a convoked row")
+        assertEquals(Attendance.PENDING, convoked.attendance, "a refused batch must not touch a convoked row")
         verify(rows, never()).saveAll(anyList())
         service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED))
         assertEquals(Attendance.ATTENDED, convoked.attendance, "a fully convoked batch is written")
@@ -54,7 +54,7 @@ class RehearsalAttendanceRulesTest {
             val convoked = given(SECTION_A, MEMBER).single()
             if (allowed) service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED))
             else assertThrows(AccessDeniedException::class.java) { service.takeAttendance(REHEARSAL, batch(MEMBER to Attendance.ATTENDED)) }
-            assertEquals(if (allowed) Attendance.ATTENDED else Attendance.INVITED, convoked.attendance, "$actorRole in $section")
+            assertEquals(if (allowed) Attendance.ATTENDED else Attendance.PENDING, convoked.attendance, "$actorRole in $section")
         }
     }
 

@@ -11,9 +11,14 @@ sealed class RehearsalPersonResponse(val id: Long, val name: String) {
      */
     class Summary(id: Long, name: String) : RehearsalPersonResponse(id, name)
 
+    /**
+     * A convoked person with both facts about them: `response` is the member's answer and
+     * `attendance` is the leader's mark, in their own columns.
+     */
     class RehearsalPersonResponseDto(
         id: Long,
         name: String,
+        val response: String,
         val attendance: String,
         val registerAt: Instant
     ) : RehearsalPersonResponse(id, name)

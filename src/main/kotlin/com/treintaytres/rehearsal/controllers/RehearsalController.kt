@@ -70,10 +70,10 @@ class RehearsalController(
     fun list(): List<PersonRehearsalResponseDto> = rehearsalService.list()
 
     /**
-     * The full detail: every convoked person with their own attendance, and the sections the
-     * rehearsal was convoked over.
+     * The full detail: every convoked person with their own answer and their own mark, and the
+     * sections the rehearsal was convoked over.
      *
-     * Reading it needs no role: attendance is read by an organiser who is not the musician, and
+     * Reading it needs no role: the sheet is read by an organiser who is not the musician, and
      * every authenticated user could already list rehearsals.
      */
     @GetMapping("/{id}")
@@ -105,8 +105,9 @@ class RehearsalController(
     /**
      * The members a rehearsal convoked, and with `excluded=true` the members it did not.
      *
-     * Both carry people — id, name and, for the convoked ones, their attendance — so the route
-     * is named after members, the same word the `members` endpoints already use for a person.
+     * Both carry people — id and name, plus the answer and the mark for the convoked ones — so
+     * the route is named after members, the same word the `members` endpoints already use for a
+     * person.
      */
     @GetMapping("/{id}/members")
     @Operation(operationId = "listRehearsalMembers")

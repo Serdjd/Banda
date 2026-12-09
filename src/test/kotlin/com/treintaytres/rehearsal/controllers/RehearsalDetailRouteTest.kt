@@ -86,14 +86,15 @@ class RehearsalDetailRouteTest {
             jdbc.update("INSERT INTO ensayo_group (ensayo_id, group_id) VALUES (?, ?)", REHEARSAL_ID, groupId)
         }
         listOf(
-            Triple(MEMBER_A, "ATTENDED", REGISTERED_AT),
-            Triple(MEMBER_B, "INVITED", null),
-            Triple(MEMBER_C, "CONFIRMED", REGISTERED_AT)
-        ).forEach { (personId, attendance, registerAt) ->
+            Triple(MEMBER_A, "CONFIRMED" to "ATTENDED", REGISTERED_AT),
+            Triple(MEMBER_B, "INVITED" to "PENDING", null),
+            Triple(MEMBER_C, "DENIED" to "PENDING", REGISTERED_AT)
+        ).forEach { (personId, pair, registerAt) ->
+            val (response, attendance) = pair
             jdbc.update(
-                "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) " +
-                    "VALUES (?, ?, CAST(? AS attendance), CAST(? AS timestamptz))",
-                personId, REHEARSAL_ID, attendance, registerAt?.let { Timestamp.from(it) }
+                "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) " +
+                    "VALUES (?, ?, CAST(? AS member_response), CAST(? AS attendance_mark), CAST(? AS timestamptz))",
+                personId, REHEARSAL_ID, response, attendance, registerAt?.let { Timestamp.from(it) }
             )
         }
 
@@ -139,12 +140,20 @@ class RehearsalDetailRouteTest {
 
         val musicians = body.get("musicians").associateBy { it.get("id").asLong() }
         assertEquals(
-            mapOf(MEMBER_A to "ATTENDED", MEMBER_B to "INVITED", MEMBER_C to "CONFIRMED"),
-            musicians.mapValues { it.value.get("attendance").asText() },
-            "each convoked person carries the mark they have, not the caller's"
+            mapOf(
+                MEMBER_A to ("CONFIRMED" to "ATTENDED"),
+                MEMBER_B to ("INVITED" to "PENDING"),
+                MEMBER_C to ("DENIED" to "PENDING")
+            ),
+            musicians.mapValues { it.value.get("response").asText() to it.value.get("attendance").asText() },
+            "each convoked person carries their own answer and their own mark, not the caller's"
         )
         musicians.values.forEach { member ->
-            assertEquals(setOf("id", "name", "attendance"), fieldNames(member), "a musician carries id, name and attendance")
+            assertEquals(
+                setOf("id", "name", "response", "attendance"),
+                fieldNames(member),
+                "a musician carries id, name, the member's answer and the leader's mark"
+            )
             assertNotEquals(ORGANISER_PERSON, member.get("id").asLong(), "the caller's row is not the answer")
         }
         assertEquals("Detalle Miembro A", musicians.getValue(MEMBER_A).get("name").asText())

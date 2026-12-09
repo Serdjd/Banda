@@ -122,7 +122,7 @@ class RehearsalApiDocumentTest {
 
     @Test
     fun `the document version is bumped for the client`() {
-        assertEquals("1.1.0", document().at("/info/version").asText())
+        assertEquals("1.2.0", document().at("/info/version").asText())
     }
 
     /**

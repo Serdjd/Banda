@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.treintaytres.auth.exceptions.GlobalExceptionHandler
 import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.user.models.Person
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
@@ -33,16 +34,19 @@ import java.time.ZoneOffset
  * The profile aggregate and who may read it (S8).
  *
  * The fixture is hand-computed and kept deliberately small, so every number in the response
- * can be counted by eye:
+ * can be counted by eye. Each row carries the answer and the mark a row of the old single
+ * column would get from `V7`, so the four original counters read exactly what they read before
+ * and the three new ones are the addition (S10):
  *
- * - 2026: three rows — `DENIED`, `CONFIRMED`, `ATTENDED` — so convoked 3, confirmed 1,
- *   denied 1, attended 1, missed 0.
- * - 2025: four rows — `ATTENDED`, `CONFIRMED`, `MISSES` and one still `INVITED` — so
- *   convoked 4, confirmed 1, denied 0, attended 1, missed 1. The invited row counts towards
- *   how many times the member was convoked and towards none of the four answers.
+ * - 2026: three rows — `DENIED`/`PENDING`, `CONFIRMED`/`PENDING`, `INVITED`/`ATTENDED` — so
+ *   convoked 3, confirmed 1, denied 1, attended 1, missed 0, plus noAnswer 1, unmarked 2,
+ *   confirmedButMissed 0.
+ * - 2025: four rows — `INVITED`/`ATTENDED`, `CONFIRMED`/`PENDING`, `INVITED`/`MISSES`,
+ *   `INVITED`/`PENDING` — so convoked 4, confirmed 1, denied 0, attended 1, missed 1, plus
+ *   noAnswer 3, unmarked 2, confirmedButMissed 0.
  *
- * A colleague keeps one `ATTENDED` row in 2026 as well, so a query that forgot to filter by
- * person would move the numbers and fail the assertions instead of passing them.
+ * A colleague keeps one row in 2026 as well, so a query that forgot to filter by person would
+ * move the numbers and fail the assertions instead of passing them.
  */
 @SpringBootTest
 @Transactional
@@ -92,18 +96,18 @@ class MemberProfileEndpointsTest {
         // 23:30 UTC on 31 December is already 00:30 on 1 January in the band's calendar.
         rehearsal(REHEARSAL_NEW_YEAR, Instant.parse("2025-12-31T23:30:00Z"))
 
-        convoke(PERSON_WITH_STATS, REHEARSAL_2025_ATTENDED, Attendance.ATTENDED)
-        convoke(PERSON_WITH_STATS, REHEARSAL_2025_CONFIRMED, Attendance.CONFIRMED)
-        convoke(PERSON_WITH_STATS, REHEARSAL_2025_MISSES, Attendance.MISSES)
-        convoke(PERSON_WITH_STATS, REHEARSAL_2025_INVITED, Attendance.INVITED)
-        convoke(PERSON_WITH_STATS, REHEARSAL_2026_DENIED, Attendance.DENIED)
-        convoke(PERSON_WITH_STATS, REHEARSAL_2026_CONFIRMED, Attendance.CONFIRMED)
-        convoke(PERSON_WITH_STATS, REHEARSAL_2026_ATTENDED, Attendance.ATTENDED)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2025_ATTENDED, MemberResponse.INVITED, Attendance.ATTENDED)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2025_CONFIRMED, MemberResponse.CONFIRMED, Attendance.PENDING)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2025_MISSES, MemberResponse.INVITED, Attendance.MISSES)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2025_INVITED, MemberResponse.INVITED, Attendance.PENDING)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2026_DENIED, MemberResponse.DENIED, Attendance.PENDING)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2026_CONFIRMED, MemberResponse.CONFIRMED, Attendance.PENDING)
+        convoke(PERSON_WITH_STATS, REHEARSAL_2026_ATTENDED, MemberResponse.INVITED, Attendance.ATTENDED)
 
         // Another member's row in the same year: it must not be counted for anybody else.
-        convoke(PERSON_COLLEAGUE, REHEARSAL_2026_ATTENDED, Attendance.ATTENDED)
+        convoke(PERSON_COLLEAGUE, REHEARSAL_2026_ATTENDED, MemberResponse.INVITED, Attendance.ATTENDED)
 
-        convoke(PERSON_NEW_YEAR, REHEARSAL_NEW_YEAR, Attendance.ATTENDED)
+        convoke(PERSON_NEW_YEAR, REHEARSAL_NEW_YEAR, MemberResponse.INVITED, Attendance.ATTENDED)
 
         mvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(GlobalExceptionHandler())
@@ -123,7 +127,7 @@ class MemberProfileEndpointsTest {
         authenticateAs(USER_ADMIN, null, Role.ADMIN)
 
         val expected = """
-            {"id":980101,"fullName":"Ana Dos Años","photoPath":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1}]}
+            {"id":980101,"fullName":"Ana Dos Años","photoPath":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0,"noAnswer":1,"unmarked":2,"confirmedButMissed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1,"noAnswer":3,"unmarked":2,"confirmedButMissed":0}]}
         """.trimIndent()
 
         assertEquals(
@@ -133,7 +137,7 @@ class MemberProfileEndpointsTest {
     }
 
     @Test
-    fun `attendance statistics cover both years newest first with the five counters`() {
+    fun `attendance statistics cover both years newest first with both facts`() {
         authenticateAs(USER_SELF, PERSON_WITH_STATS, Role.MUSICIAN)
 
         val profile = bodyOf(performGet("/members/{id}/profile", PERSON_WITH_STATS), 200)
@@ -148,6 +152,9 @@ class MemberProfileEndpointsTest {
             assertEquals(1, year.get("denied").asInt(), "one DENIED in 2026")
             assertEquals(1, year.get("attended").asInt(), "one ATTENDED in 2026")
             assertEquals(0, year.get("missed").asInt(), "no MISSES in 2026")
+            assertEquals(1, year.get("noAnswer").asInt(), "one row nobody answered in 2026")
+            assertEquals(2, year.get("unmarked").asInt(), "two rows the leader has not marked in 2026")
+            assertEquals(0, year.get("confirmedButMissed").asInt(), "nobody confirmed and then missed in 2026")
         }
 
         statistics.get(1).let { year ->
@@ -157,6 +164,9 @@ class MemberProfileEndpointsTest {
             assertEquals(0, year.get("denied").asInt(), "no DENIED in 2025")
             assertEquals(1, year.get("attended").asInt(), "one ATTENDED in 2025")
             assertEquals(1, year.get("missed").asInt(), "one MISSES in 2025")
+            assertEquals(3, year.get("noAnswer").asInt(), "three rows nobody answered in 2025")
+            assertEquals(2, year.get("unmarked").asInt(), "two rows the leader has not marked in 2025")
+            assertEquals(0, year.get("confirmedButMissed").asInt(), "no row confirms and misses in 2025")
         }
     }
 
@@ -373,11 +383,11 @@ class MemberProfileEndpointsTest {
             id, OffsetDateTime.ofInstant(date, ZoneOffset.UTC), USER_ADMIN
         )
 
-    private fun convoke(personId: Long, rehearsalId: Long, attendance: Attendance) =
+    private fun convoke(personId: Long, rehearsalId: Long, response: MemberResponse, attendance: Attendance) =
         jdbc.update(
-            "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) " +
-                "VALUES (?, ?, CAST(? AS attendance), NULL)",
-            personId, rehearsalId, attendance.name
+            "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) " +
+                "VALUES (?, ?, CAST(? AS member_response), CAST(? AS attendance_mark), NULL)",
+            personId, rehearsalId, response.name, attendance.name
         )
 
     private fun authenticateAs(userId: Long, personId: Long?, role: Role) {

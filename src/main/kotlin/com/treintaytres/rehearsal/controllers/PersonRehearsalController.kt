@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController
  * `PUT /rehearsals/{id}/attendance` is the organiser recording what happened, one entry per
  * `personId`; `PUT /rehearsals/{id}/response` is a member answering for their own row. The
  * rehearsal is a path segment in both, so a body can never name a different rehearsal than
- * the one being written.
+ * the one being written. Each route writes one column: the mark, or the answer.
  */
 @RestController
 @RequestMapping("/rehearsals")
@@ -49,7 +49,7 @@ class PersonRehearsalController(
         @RequestBody request: AttendanceResponseRequestDto
     ): ResponseEntity<String> {
 
-        personRehearsalService.respond(id, request.attendance)
+        personRehearsalService.respond(id, request.response)
 
         return ResponseEntity.ok("Response recorded")
     }

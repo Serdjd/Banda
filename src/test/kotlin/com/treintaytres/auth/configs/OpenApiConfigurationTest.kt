@@ -35,7 +35,7 @@ class OpenApiConfigurationTest {
 
     @Test
     fun `the document version is bumped for the client`() {
-        assertEquals("1.1.0", configuration.inventoryApiDescription().info.version)
+        assertEquals("1.2.0", configuration.inventoryApiDescription().info.version)
     }
 
     /**

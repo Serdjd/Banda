@@ -76,10 +76,10 @@ class RehearsalStateRouteTest {
                 "VALUES (?, 'Sectional', '', ?, point(0,0), ?, 'SCHEDULED', '01:30:00')",
             REHEARSAL_ID, Timestamp.from(DATE), ORGANISER_USER
         )
-        listOf(MEMBER_A to "ATTENDED", MEMBER_B to "INVITED").forEach { (personId, attendance) ->
+        listOf(MEMBER_A to "ATTENDED", MEMBER_B to "PENDING").forEach { (personId, attendance) ->
             jdbc.update(
                 "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) " +
-                "VALUES (?, ?, CAST(? AS attendance), CAST(? AS timestamptz))",
+                "VALUES (?, ?, CAST(? AS attendance_mark), CAST(? AS timestamptz))",
                 personId, REHEARSAL_ID, attendance, Timestamp.from(REGISTERED_AT)
             )
         }
@@ -134,7 +134,7 @@ class RehearsalStateRouteTest {
         assertEquals("SCHEDULED", storedState(REHEARSAL_ID))
         assertEquals(before, rows(), "a no-op transition changes no attendance row")
         assertEquals(
-            setOf(MEMBER_A to "ATTENDED", MEMBER_B to "INVITED"),
+            setOf(MEMBER_A to "ATTENDED", MEMBER_B to "PENDING"),
             before.map { it.key to it.value.attendance }.toSet()
         )
     }
