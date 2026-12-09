@@ -30,6 +30,7 @@ import jakarta.persistence.EntityNotFoundException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -135,20 +136,30 @@ class RehearsalServiceImpl(
      * The counts are always the rehearsal's, never the caller's, and they are read for the whole
      * listing in one grouped query: the client draws the month in a single request and asks no
      * detail read per row.
+     *
+     * An `ADMIN` reads the month whether or not their login is linked to a person: the role is
+     * what lets them run the band, and an account created before anybody linked it is still an
+     * administrator. Every other role needs the person, because that is what convokes them and
+     * what `takeAttendance` checks; without one they are convoked to nothing.
      */
     @Transactional(readOnly = true)
     override fun list(): List<PersonRehearsalResponseDto> {
         val user = currentUser()
+        val person = user.personOrNull()
 
-        // A login without a person has no attendance to read and nothing to be convoked to;
-        // that account state is valid and answers an empty list instead of failing the month.
-        val person = user.personOrNull() ?: return emptyList()
+        val own = person
+            ?.let { personRehearsalRepository.findRehearsalRowsByPersonId(it.id).associateBy { row -> row.id } }
+            ?: emptyMap()
 
-        val own = personRehearsalRepository.findRehearsalRowsByPersonId(person.id).associateBy { it.id }
+        // Ordered by date so two identical reads answer the same order: the client draws a month
+        // and an unstable order makes the sheet jump between renders.
+        val month = { rehearsalRepository.findAll(Sort.by(Sort.Direction.ASC, "date")) }
 
-        val rows = when (user.role) {
-            Role.ADMIN, Role.GROUP_LEADER -> rehearsalRepository.findAll().map { it.toListingRow(own[it.id]) }
-            Role.MUSICIAN -> own.values.toList()
+        val rows = when {
+            user.role == Role.ADMIN -> month().map { it.toListingRow(own[it.id]) }
+            person == null -> emptyList()
+            user.role == Role.GROUP_LEADER -> month().map { it.toListingRow(own[it.id]) }
+            else -> own.values.toList()
         }
 
         val counts = countMarksOf(rows.map { it.id })

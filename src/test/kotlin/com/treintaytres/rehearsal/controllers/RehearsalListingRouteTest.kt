@@ -74,6 +74,7 @@ class RehearsalListingRouteTest {
         login(LEADER_LOGIN, "listing-leader@listing.test", "GROUP_LEADER", PERSON_LEADER)
         login(MUSICIAN_LOGIN, "listing-musician@listing.test", "MUSICIAN", PERSON_A1)
         login(NO_PERSON_LOGIN, "listing-nobody@listing.test", "MUSICIAN", null)
+        login(NO_PERSON_ADMIN, "listing-admin@listing.test", "ADMIN", null)
 
         rehearsal(CONVOKED_AND_MARKED, "Listing cerrado", DATE_1, SECTION_A)
         rehearsal(CONVOKED_NOT_MARKED, "Listing sin marcar", DATE_2, SECTION_A)
@@ -152,6 +153,20 @@ class RehearsalListingRouteTest {
         assertEquals("ATTENDED", own.get("attendance").asText(), "and the caller's own mark")
         assertEquals(3, own.get("convoked").asInt(), "the counts are the rehearsal's, not the caller's")
         assertEquals(2, own.get("marked").asInt())
+    }
+
+    @Test
+    fun `an admin without a linked person still reads the whole month`() {
+        // The role is what lets an administrator run the band, and an account created before
+        // anybody linked it to a person is still an administrator: answering an empty month would
+        // hide every rehearsal from the one role that is allowed to see them all.
+        authenticateAs(NO_PERSON_ADMIN, Role.ADMIN, null, null)
+
+        assertEquals(
+            storedRehearsalIds(),
+            listing().map { it.get("id").asLong() }.toSet(),
+            "an admin reads every rehearsal without needing a person"
+        )
     }
 
     @Test
@@ -294,6 +309,7 @@ class RehearsalListingRouteTest {
         const val LEADER_LOGIN = 972_001L
         const val MUSICIAN_LOGIN = 972_002L
         const val NO_PERSON_LOGIN = 972_003L
+        const val NO_PERSON_ADMIN = 972_004L
 
         const val CONVOKED_AND_MARKED = 973_001L
         const val CONVOKED_NOT_MARKED = 973_002L
