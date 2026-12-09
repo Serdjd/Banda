@@ -27,7 +27,14 @@ class PersonRehearsalController(
 ) {
     @PutMapping("/{id}/attendance")
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
-    @Operation(operationId = "takeAttendance")
+    @Operation(
+        operationId = "takeAttendance",
+        summary = "Record what actually happened, per member",
+        description = "Writes only `attendance` (PENDING | ATTENDED | MISSES) on each submitted " +
+            "member's own row and never touches their `response`. ADMIN, or GROUP_LEADER over a " +
+            "section the rehearsal convokes. A person who was not convoked is rejected and no row " +
+            "is created for them."
+    )
     fun takeAttendance(
         @PathVariable id: Long,
         @RequestBody attendance: List<AttendanceMarkRequestDto>
@@ -43,7 +50,13 @@ class PersonRehearsalController(
      * the caller from the authenticated user and writes nothing else.
      */
     @PutMapping("/{id}/response")
-    @Operation(operationId = "respondToRehearsal")
+    @Operation(
+        operationId = "respondToRehearsal",
+        summary = "The caller's own answer",
+        description = "Writes only `response` (INVITED | CONFIRMED | DENIED) on the caller's own row " +
+            "and never touches the leader's `attendance` mark. INVITED withdraws an answer. 404 when " +
+            "the caller is not convoked, 400 when the account has no linked person."
+    )
     fun respond(
         @PathVariable id: Long,
         @RequestBody request: AttendanceResponseRequestDto

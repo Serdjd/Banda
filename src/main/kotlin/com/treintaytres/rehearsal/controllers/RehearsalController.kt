@@ -66,7 +66,15 @@ class RehearsalController(
     }
 
     @GetMapping
-    @Operation(operationId = "listRehearsals")
+    @Operation(
+        operationId = "listRehearsals",
+        summary = "Every rehearsal of the band, or the caller's own",
+        description = "An ADMIN and a GROUP_LEADER read every rehearsal; a MUSICIAN reads only the " +
+            "ones their person is convoked to. Each row carries the rehearsal, the caller's own " +
+            "answer and mark when they have a row (`null` when they do not), and the rehearsal's " +
+            "`convoked`/`marked` counts so the client knows which finished ones still have no " +
+            "attendance registered without one detail read per row. Ordered by date."
+    )
     fun list(): List<PersonRehearsalResponseDto> = rehearsalService.list()
 
     /**
@@ -77,7 +85,14 @@ class RehearsalController(
      * every authenticated user could already list rehearsals.
      */
     @GetMapping("/{id}")
-    @Operation(operationId = "getRehearsal")
+    @Operation(
+        operationId = "getRehearsal",
+        summary = "One rehearsal in full",
+        description = "Every convoked person with their own `response` (what the musician said) and " +
+            "`attendance` (what the leader marked), plus `groupIds`, the sections the convocation " +
+            "came from. Readable by any authenticated user: the sheet is read by an organiser who " +
+            "is not the musician."
+    )
     fun detail(@PathVariable id: Long): RehearsalResponseDto = rehearsalService.detail(id)
 
     /**
@@ -88,7 +103,15 @@ class RehearsalController(
      */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
-    @Operation(operationId = "updateRehearsal")
+    @Operation(
+        operationId = "updateRehearsal",
+        summary = "Replace a rehearsal and reconcile its convocation",
+        description = "The body is the same as POST /rehearsals. After the edit the convoked set is " +
+            "exactly the union of the submitted sections: a person still convoked keeps their row " +
+            "and their answer and mark, a person who left loses the row, a newcomer starts INVITED " +
+            "and PENDING. `state` and `createdBy` are preserved and nobody is notified. The answer " +
+            "reports the recount, so the client can say what changed."
+    )
     fun update(
         @PathVariable id: Long,
         @RequestBody rehearsalRequestDto: RehearsalRequestDto
@@ -96,7 +119,14 @@ class RehearsalController(
 
     @PutMapping("/{id}/state")
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
-    @Operation(operationId = "updateRehearsalState")
+    @Operation(
+        operationId = "updateRehearsalState",
+        summary = "Move a rehearsal's state",
+        description = "Allowed: SCHEDULED -> IN_PROGRESS or CANCELLED, IN_PROGRESS -> FINALIZED or " +
+            "CANCELLED, FINALIZED -> IN_PROGRESS, CANCELLED -> SCHEDULED. Re-sending the current " +
+            "state is a 200 no-op. Anything else answers 400 with the allowed targets in `detail`. " +
+            "Attendance is never touched."
+    )
     fun changeState(
         @PathVariable id: Long,
         @RequestBody request: RehearsalStateRequestDto

@@ -205,6 +205,11 @@ paths:
     get:
       tags:
       - rehearsal-controller
+      summary: One rehearsal in full
+      description: "Every convoked person with their own `response` (what the musician\
+        \ said) and `attendance` (what the leader marked), plus `groupIds`, the sections\
+        \ the convocation came from. Readable by any authenticated user: the sheet\
+        \ is read by an organiser who is not the musician."
       operationId: getRehearsal
       parameters:
       - name: id
@@ -248,6 +253,13 @@ paths:
     put:
       tags:
       - rehearsal-controller
+      summary: Replace a rehearsal and reconcile its convocation
+      description: "The body is the same as POST /rehearsals. After the edit the convoked\
+        \ set is exactly the union of the submitted sections: a person still convoked\
+        \ keeps their row and their answer and mark, a person who left loses the row,\
+        \ a newcomer starts INVITED and PENDING. `state` and `createdBy` are preserved\
+        \ and nobody is notified. The answer reports the recount, so the client can\
+        \ say what changed."
       operationId: updateRehearsal
       parameters:
       - name: id
@@ -341,6 +353,11 @@ paths:
     put:
       tags:
       - rehearsal-controller
+      summary: Move a rehearsal's state
+      description: "Allowed: SCHEDULED -> IN_PROGRESS or CANCELLED, IN_PROGRESS ->\
+        \ FINALIZED or CANCELLED, FINALIZED -> IN_PROGRESS, CANCELLED -> SCHEDULED.\
+        \ Re-sending the current state is a 200 no-op. Anything else answers 400 with\
+        \ the allowed targets in `detail`. Attendance is never touched."
       operationId: updateRehearsalState
       parameters:
       - name: id
@@ -391,6 +408,11 @@ paths:
     put:
       tags:
       - person-rehearsal-controller
+      summary: The caller's own answer
+      description: "Writes only `response` (INVITED | CONFIRMED | DENIED) on the caller's\
+        \ own row and never touches the leader's `attendance` mark. INVITED withdraws\
+        \ an answer. 404 when the caller is not convoked, 400 when the account has\
+        \ no linked person."
       operationId: respondToRehearsal
       parameters:
       - name: id
@@ -441,6 +463,11 @@ paths:
     put:
       tags:
       - person-rehearsal-controller
+      summary: "Record what actually happened, per member"
+      description: "Writes only `attendance` (PENDING | ATTENDED | MISSES) on each\
+        \ submitted member's own row and never touches their `response`. ADMIN, or\
+        \ GROUP_LEADER over a section the rehearsal convokes. A person who was not\
+        \ convoked is rejected and no row is created for them."
       operationId: takeAttendance
       parameters:
       - name: id
@@ -1746,6 +1773,13 @@ paths:
     get:
       tags:
       - rehearsal-controller
+      summary: "Every rehearsal of the band, or the caller's own"
+      description: "An ADMIN and a GROUP_LEADER read every rehearsal; a MUSICIAN reads\
+        \ only the ones their person is convoked to. Each row carries the rehearsal,\
+        \ the caller's own answer and mark when they have a row (`null` when they\
+        \ do not), and the rehearsal's `convoked`/`marked` counts so the client knows\
+        \ which finished ones still have no attendance registered without one detail\
+        \ read per row. Ordered by date."
       operationId: listRehearsals
       responses:
         "200":
@@ -4168,10 +4202,6 @@ components:
           type: boolean
         person:
           $ref: "#/components/schemas/Person"
-        isAccountNonExpired:
-          type: boolean
-        isCredentialsNonExpired:
-          type: boolean
         username:
           type: string
         password:
@@ -4181,6 +4211,10 @@ components:
           items:
             $ref: "#/components/schemas/GrantedAuthority"
         isAdmin:
+          type: boolean
+        isAccountNonExpired:
+          type: boolean
+        isCredentialsNonExpired:
           type: boolean
         isAccountNonLocked:
           type: boolean
