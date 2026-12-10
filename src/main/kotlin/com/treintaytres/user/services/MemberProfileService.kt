@@ -3,6 +3,7 @@ package com.treintaytres.user.services
 import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.shared.utils.currentUser
 import com.treintaytres.user.dtos.MemberAttendanceYearResponse
 import com.treintaytres.user.dtos.MemberProfileInstrumentResponse
@@ -146,6 +147,11 @@ class MemberProfileService(
      * was convoked zero times, which is a claim nobody made. The year comes from the
      * rehearsal's date read in [CALENDAR_ZONE] — see the constant for why the zone is named
      * and not taken from the JVM.
+     *
+     * The two facts are counted apart, each over the whole year: `response` splits the rows into
+     * confirmed, denied and unanswered, `attendance` splits them into attended, missed and
+     * unmarked, and `confirmedButMissed` counts the rows where the two disagree in the way the
+     * owner cares about.
      */
     private fun statisticsOf(personId: Long): List<MemberAttendanceYearResponse> =
         memberAttendanceRepository.findAttendanceByPersonId(personId)
@@ -154,10 +160,15 @@ class MemberProfileService(
                 MemberAttendanceYearResponse(
                     year = year,
                     convoked = rows.size,
-                    confirmed = rows.count { it.attendance == Attendance.CONFIRMED.name },
-                    denied = rows.count { it.attendance == Attendance.DENIED.name },
+                    confirmed = rows.count { it.response == MemberResponse.CONFIRMED.name },
+                    denied = rows.count { it.response == MemberResponse.DENIED.name },
                     attended = rows.count { it.attendance == Attendance.ATTENDED.name },
                     missed = rows.count { it.attendance == Attendance.MISSES.name },
+                    noAnswer = rows.count { it.response == MemberResponse.INVITED.name },
+                    unmarked = rows.count { it.attendance == Attendance.PENDING.name },
+                    confirmedButMissed = rows.count {
+                        it.response == MemberResponse.CONFIRMED.name && it.attendance == Attendance.MISSES.name
+                    },
                 )
             }
             .sortedByDescending { it.year }

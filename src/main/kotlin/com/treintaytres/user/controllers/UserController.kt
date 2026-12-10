@@ -26,8 +26,15 @@ class UserController(
         return ResponseEntity(profile, HttpStatus.OK)
     }
 
+    /**
+     * Every login as the staff list reads it: the same shape as `GET /users/me`.
+     *
+     * It used to answer the `User` entities, and that list failed on every request: `person` is
+     * a lazy `lateinit` nobody initialises for an account with no linked person, and the entity
+     * graph nests `person` and `Person.user` forever.
+     */
     @GetMapping("/")
-    fun allUsers(): ResponseEntity<List<User>> {
+    fun allUsers(): ResponseEntity<List<UserProfileResponse>> {
         val users = userService.allUsers()
 
         return ResponseEntity(users, HttpStatus.OK)

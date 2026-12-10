@@ -1,8 +1,10 @@
 package com.treintaytres.rehearsal.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.rehearsal.dtos.data.InvitationData
 import com.treintaytres.rehearsal.dtos.requests.RehearsalRequestDto
 import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.shared.service.MailService
 import com.treintaytres.user.models.User
 import jakarta.persistence.EntityManager
@@ -20,7 +22,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.postgresql.geometric.PGpoint
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -138,7 +139,8 @@ class RehearsalConvocationTest {
             "one row per distinct person of both sections, and nobody from a section that was not requested"
         )
         rows.values.forEach { row ->
-            assertEquals(Attendance.INVITED.name, row.attendance, "a newly convoked member starts as INVITED")
+            assertEquals(MemberResponse.INVITED.name, row.response, "a newly convoked member starts as INVITED")
+            assertEquals(Attendance.PENDING.name, row.attendance, "and the leader has not marked them yet")
         }
         assertEquals(
             setOf(GROUP_A, GROUP_B),
@@ -184,7 +186,9 @@ class RehearsalConvocationTest {
     fun `a rehearsal that coincides with an existing one is still rejected`() {
         val rehearsalsBefore = count("ensayo")
 
-        val thrown = assertThrows(Exception::class.java) {
+        // A taken slot is invalid input: `InvalidRequestException` is what the advice answers as a
+        // 400 with this message as `detail`, so the client can tell it from a server fault.
+        val thrown = assertThrows(InvalidRequestException::class.java) {
             rehearsalService.save(request(listOf(GROUP_A), date = PRE_EXISTING_DATE))
         }
 
@@ -227,8 +231,10 @@ class RehearsalConvocationTest {
         )
         val rows = personEnsayoRows(PRE_EXISTING_REHEARSAL)
         assertEquals(Attendance.ATTENDED.name, rows.getValue(MEMBER_A1).attendance, "existing attendance is untouched")
+        assertEquals(MemberResponse.INVITED.name, rows.getValue(MEMBER_A1).response, "a legacy mark carries no answer")
         assertEquals(REGISTERED_AT, rows.getValue(MEMBER_A1).registerAt)
-        assertEquals(Attendance.INVITED.name, rows.getValue(MEMBER_B1).attendance)
+        assertEquals(Attendance.PENDING.name, rows.getValue(MEMBER_B1).attendance)
+        assertEquals(MemberResponse.INVITED.name, rows.getValue(MEMBER_B1).response, "a row added by hand starts unanswered")
     }
 
     @Test
@@ -256,13 +262,20 @@ class RehearsalConvocationTest {
         comment = "",
         date = date,
         duration = LocalTime.of(1, 0),
-        location = PGpoint(0.0, 0.0),
+        locationId = null,
         groupIds = groupIds
     )
 
     private fun personEnsayoRows(rehearsalId: Long): Map<Long, Row> = jdbc.query(
-        "SELECT person_id, attendance::text, register_at FROM person_ensayo WHERE ensayo_id = ? ORDER BY person_id",
-        { rs, _ -> Row(rs.getLong("person_id"), rs.getString("attendance"), rs.getTimestamp("register_at")?.toInstant()) },
+        "SELECT person_id, response::text, attendance::text, register_at FROM person_ensayo WHERE ensayo_id = ? ORDER BY person_id",
+        { rs, _ ->
+            Row(
+                rs.getLong("person_id"),
+                rs.getString("response"),
+                rs.getString("attendance"),
+                rs.getTimestamp("register_at")?.toInstant()
+            )
+        },
         rehearsalId
     ).associateBy { it.personId }
 
@@ -287,7 +300,7 @@ class RehearsalConvocationTest {
         }
     }
 
-    private data class Row(val personId: Long, val attendance: String, val registerAt: Instant?)
+    private data class Row(val personId: Long, val response: String, val attendance: String, val registerAt: Instant?)
 
     /**
      * The real sender would open an SMTP connection; the test only needs to see who was sent.

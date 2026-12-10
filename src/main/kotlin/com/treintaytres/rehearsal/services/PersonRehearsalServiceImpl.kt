@@ -2,7 +2,7 @@ package com.treintaytres.rehearsal.services
 
 import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
-import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.rehearsal.models.PersonRehearsalId
 import com.treintaytres.rehearsal.repository.PersonRehearsalRepository
 import com.treintaytres.rehearsal.repository.RehearsalRepository
@@ -21,13 +21,19 @@ class PersonRehearsalServiceImpl(
 ): PersonRehearsalService {
 
     /**
-     * Writes each submitted attendance to that member's own row.
+     * Writes each submitted mark to that member's own row, and nothing else.
      *
      * The submitted id is the member's person id, never the actor's: marking three members
      * must change exactly those three rows and leave every other row, the actor's included,
      * untouched. A member who was not convoked has no row, and none is created for them: the
      * submission is rejected naming them, because a rehearsal's convocation is not something
      * a marking request may extend.
+     *
+     * Only the mark is written. The member's answer lives in its own column and this route
+     * never reads or writes it, so marking somebody `ATTENDED` no longer erases the
+     * `CONFIRMED` they gave. The vocabulary is enforced by [AttendanceMarkRequestDto]'s type:
+     * the enum holds `PENDING`, `ATTENDED` and `MISSES` only, and `PENDING` is accepted so a
+     * mark can be cleared.
      *
      * Every check runs before the first write, so a rejected batch leaves the rehearsal
      * exactly as it found it.
@@ -39,16 +45,6 @@ class PersonRehearsalServiceImpl(
         requireMarkerOf(rehearsalId)
 
         if (attendance.isEmpty()) throw InvalidRequestException("No attendance was submitted")
-
-        // An organiser records reality: whether a member confirmed or denied is the member's
-        // own answer, not something to write on their behalf.
-        val rejected = attendance.map { it.attendance }.filterNot { it in ORGANISER_RECORD }.distinct()
-        if (rejected.isNotEmpty()) {
-            throw InvalidRequestException(
-                "Only ${ORGANISER_RECORD.joinToString(" and ") { it.name }} may be recorded; " +
-                    "received ${rejected.joinToString(", ") { it.name }}"
-            )
-        }
 
         // Contradictory input (the same member twice with different outcomes) is reported
         // instead of resolved arbitrarily by whichever entry happens to be saved last.
@@ -80,29 +76,22 @@ class PersonRehearsalServiceImpl(
     }
 
     /**
-     * A member's own answer: `CONFIRMED` or `DENIED`, on their own row only.
+     * A member's own answer, on their own row only.
      *
-     * `ATTENDED` and `MISSES` are refused here because they are the organiser's record of
-     * what actually happened; a member claiming one would be answering a question that is
-     * not theirs. A caller with no person has no row to answer for, and a rehearsal the
+     * All three values of [MemberResponse] are accepted: answering `CONFIRMED` or `DENIED`
+     * says what the member intends, and `INVITED` withdraws the answer. Whether the member
+     * turned up is not part of this write — the leader's mark lives in its own column, and a
+     * recorded `ATTENDED` or `MISSES` is no longer a reason to refuse the answer, nor is it
+     * erased by one.
+     *
+     * The caller is the row: `currentUser()` decides who is written, and the body cannot name
+     * another person. A caller with no person has no row to answer for, and a rehearsal the
      * caller was not convoked to has no row either: one is a rejected request, the other is
-     * an absent resource.
-     *
-     * A row that already carries `ATTENDED` or `MISSES` is answered no: once the organiser has
-     * recorded what happened, that is a fact about the past and a member's answer must not
-     * erase it. Answering over the member's own earlier `CONFIRMED` or `DENIED` is the same
-     * question being answered again, and stays allowed. Nothing is written before every check
-     * passes, so a refused answer leaves the stored attendance as it was.
+     * an absent resource. Nothing is written before every check passes, so a refused answer
+     * leaves the stored row as it was.
      */
     @Transactional
-    override fun respond(rehearsalId: Long, attendance: Attendance) {
-
-        if (attendance !in MEMBER_RESPONSE) {
-            throw InvalidRequestException(
-                "A member may only answer ${MEMBER_RESPONSE.joinToString(" or ") { it.name }}; " +
-                    "${attendance.name} is the organiser's record of what happened"
-            )
-        }
+    override fun respond(rehearsalId: Long, response: MemberResponse) {
 
         val person = currentUser().personOrNull()
             ?: throw InvalidRequestException(
@@ -116,18 +105,9 @@ class PersonRehearsalServiceImpl(
             }
         ) ?: throw EntityNotFoundException("Person ${person.id} is not convoked to rehearsal $rehearsalId")
 
-        // `ATTENDED`/`MISSES` are not a state a member may move the row out of: the organiser
-        // recorded reality, and an answer given afterwards cannot un-record it.
-        if (row.attendance in ORGANISER_RECORD) {
-            throw InvalidRequestException(
-                "Attendance for person ${person.id} in rehearsal $rehearsalId is already recorded as " +
-                    "${row.attendance.name}, and a member's answer cannot overwrite the organiser's record"
-            )
-        }
-
         // `register_at` keeps whatever the row already carries: answering a rehearsal is not
         // a new registration, and this task does not decide its semantics.
-        row.attendance = attendance
+        row.response = response
 
         personRehearsalRepository.save(row)
     }
@@ -161,10 +141,5 @@ class PersonRehearsalServiceImpl(
         } else {
             "Persons $distinct are not convoked to rehearsal $rehearsalId"
         }
-    }
-
-    private companion object {
-        val ORGANISER_RECORD = setOf(Attendance.ATTENDED, Attendance.MISSES)
-        val MEMBER_RESPONSE = setOf(Attendance.CONFIRMED, Attendance.DENIED)
     }
 }

@@ -45,8 +45,18 @@ class PersonRehearsalQueriesTest {
             REHEARSAL_ID, MEMBER_USER_ID
         )
         jdbc.update(
-            "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) VALUES (?, ?, 'ATTENDED', ?)",
+            "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) "
+                + "VALUES (?, ?, 'CONFIRMED', 'ATTENDED', ?)",
             MEMBER_ID, REHEARSAL_ID, Timestamp.from(REGISTERED_AT)
+        )
+        jdbc.update(
+            "INSERT INTO person (id, fullname, phone, federated, group_id) VALUES (?, ?, ?, false, ?)",
+            SECOND_MEMBER_ID, "Queried Colleague", "600000002", GROUP_ID
+        )
+        jdbc.update(
+            "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) "
+                + "VALUES (?, ?, 'INVITED', 'PENDING', ?)",
+            SECOND_MEMBER_ID, REHEARSAL_ID, Timestamp.from(REGISTERED_AT)
         )
     }
 
@@ -54,26 +64,46 @@ class PersonRehearsalQueriesTest {
     fun `persons of a rehearsal are read through person`() {
         val people = personRehearsalRepository.findPersonsByRehearsalId(REHEARSAL_ID)
 
-        assertEquals(1, people.size)
-        assertEquals(MEMBER_ID, people.single().id)
-        assertEquals("Queried Member", people.single().name)
-        assertEquals("ATTENDED", people.single().attendance)
-        assertEquals(REGISTERED_AT, people.single().registerAt)
+        assertEquals(2, people.size, "both convoked people are read")
+        val member = people.single { it.id == MEMBER_ID }
+        assertEquals("Queried Member", member.name)
+        assertEquals("CONFIRMED", member.response, "the projection reads the member's answer")
+        assertEquals("ATTENDED", member.attendance, "and the leader's mark")
+        assertEquals(REGISTERED_AT, member.registerAt)
     }
 
     @Test
     fun `rehearsals of a person are read through person`() {
-        val rehearsals = personRehearsalRepository.findRehearsalsByPersonId(MEMBER_ID)
+        val rehearsals = personRehearsalRepository.findRehearsalRowsByPersonId(MEMBER_ID)
 
         assertEquals(1, rehearsals.size)
         assertEquals(REHEARSAL_ID, rehearsals.single().id)
         assertEquals("Queried Rehearsal", rehearsals.single().title)
+        assertEquals("SCHEDULED", rehearsals.single().state)
+        assertEquals("CONFIRMED", rehearsals.single().response, "the list carries the answer too")
         assertEquals("ATTENDED", rehearsals.single().attendance)
+    }
+
+    /**
+     * The listing's counts, in one grouped query (S14).
+     *
+     * The rehearsal has two convoked people and one mark, so the aggregate has to answer the
+     * rehearsal's numbers and not the caller's.
+     */
+    @Test
+    fun `the counts group the marks by rehearsal`() {
+        val counts = personRehearsalRepository.countMarksByRehearsalIds(listOf(REHEARSAL_ID))
+
+        assertEquals(1, counts.size)
+        assertEquals(REHEARSAL_ID, counts.single().rehearsalId)
+        assertEquals(2L, counts.single().convoked, "two people are convoked")
+        assertEquals(1L, counts.single().marked, "one of them is no longer PENDING")
     }
 
     private companion object {
         const val GROUP_ID = 940001L
         const val MEMBER_ID = 940001L
+        const val SECOND_MEMBER_ID = 940002L
         const val MEMBER_USER_ID = 940009L
         const val REHEARSAL_ID = 940001L
         val REGISTERED_AT: Instant = Instant.parse("2026-04-05T06:07:08Z")

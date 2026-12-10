@@ -34,6 +34,64 @@ class OpenApiConfigurationTest {
     }
 
     @Test
+    fun `the document version is bumped for the client`() {
+        assertEquals("1.3.0", configuration.inventoryApiDescription().info.version)
+    }
+
+    /**
+     * `Instant` used to reach the client as `type: object` with no properties, so it generated as
+     * `Record<string, never>`; a duration was a bare string with no format. The client generates
+     * its types from these two components, so the shape and the example are the contract.
+     */
+    @Test
+    fun `the wire formats are declared as the client reads them`() {
+        val openApi = openApiWith(protectedPut = true, publicLogin = true)
+
+        configuration.wireFormatsCustomizer().customise(openApi)
+
+        val instant = openApi.components.schemas[OpenApiConfiguration.INSTANT_SCHEMA]
+        assertNotNull(instant)
+        assertEquals("string", instant.type)
+        assertEquals("date-time", instant.format)
+        assertEquals("2026-12-08T20:00:00Z", instant.example)
+
+        val duration = openApi.components.schemas[OpenApiConfiguration.DURATION_SCHEMA]
+        assertNotNull(duration)
+        assertEquals("string", duration.type)
+        assertEquals("partial-time", duration.format)
+        assertEquals("01:30:00", duration.example)
+    }
+
+    /**
+     * The point reaches the client as the two numbers it is (S13).
+     *
+     * The class's own properties — `isNull`, `value`, `type` and the deprecated nested
+     * `location` — say nothing a map app can use; `x` and `y` do, and the order matters because
+     * swapping them sends the leader to the other side of the world.
+     */
+    @Test
+    fun `the point is declared as the longitude and the latitude`() {
+        val openApi = openApiWith(protectedPut = false, publicLogin = false)
+
+        configuration.wireFormatsCustomizer().customise(openApi)
+
+        val point = openApi.components.schemas["PGpoint"]
+        assertNotNull(point, "PGpoint must be a declared schema the client resolves by name")
+        assertEquals(setOf("x", "y"), point.properties.keys, "the point is the two numbers, and nothing else")
+        assertEquals("number", point.properties.getValue("x").type)
+        assertEquals("double", point.properties.getValue("x").format)
+        assertEquals("number", point.properties.getValue("y").type)
+        assertEquals("double", point.properties.getValue("y").format)
+        assertEquals(setOf("x", "y"), point.required.toSet(), "both coordinates are required")
+        assertTrue(point.description.contains("longitude"), "the description names x: ${point.description}")
+        assertTrue(point.description.contains("latitude"), "the description names y: ${point.description}")
+        assertTrue(
+            point.description.contains("no coordinates"),
+            "and says what an omitted or null point means: ${point.description}"
+        )
+    }
+
+    @Test
     fun `authenticated operations declare the failures and keep their success response`() {
         val openApi = openApiWith(protectedPut = true, publicLogin = true)
 

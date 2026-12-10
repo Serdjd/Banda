@@ -3,6 +3,7 @@ package com.treintaytres.shared.types
 import com.treintaytres.inventory.models.ItemCategory
 import com.treintaytres.inventory.models.Status
 import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.rehearsal.models.State
 import com.treintaytres.user.models.Role
 import org.hibernate.type.descriptor.WrapperOptions
@@ -34,6 +35,7 @@ sealed class EnumBdType<T : Enum<T>>(private val enumClass: Class<T>) : UserType
     }
 
     class RoleUserType : EnumBdType<Role>(Role::class.java)
+    class MemberResponseUserType : EnumBdType<MemberResponse>(MemberResponse::class.java)
     class AttendanceUserType : EnumBdType<Attendance>(Attendance::class.java)
     class StateUserType : EnumBdType<State>(State::class.java)
     class StatusItemType: EnumBdType<Status>(Status::class.java)

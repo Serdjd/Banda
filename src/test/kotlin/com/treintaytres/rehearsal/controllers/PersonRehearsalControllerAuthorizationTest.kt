@@ -3,6 +3,7 @@ package com.treintaytres.rehearsal.controllers
 import com.treintaytres.rehearsal.dtos.requests.AttendanceMarkRequestDto
 import com.treintaytres.rehearsal.dtos.requests.AttendanceResponseRequestDto
 import com.treintaytres.rehearsal.models.Attendance
+import com.treintaytres.rehearsal.models.MemberResponse
 import com.treintaytres.rehearsal.services.PersonRehearsalService
 import com.treintaytres.user.models.Role
 import org.junit.jupiter.api.AfterEach
@@ -64,11 +65,11 @@ class PersonRehearsalControllerAuthorizationTest {
 
     @Test
     fun `any authenticated user may answer for their own row`() {
-        val request = AttendanceResponseRequestDto(Attendance.CONFIRMED)
+        val request = AttendanceResponseRequestDto(MemberResponse.CONFIRMED)
         listOf(Role.MUSICIAN, Role.GROUP_LEADER, Role.ADMIN).forEach { role ->
             authenticateAs(role)
             Mockito.doThrow(IllegalArgumentException(SENTINEL)).`when`(service)
-                .respond(REHEARSAL_ID, Attendance.CONFIRMED)
+                .respond(REHEARSAL_ID, MemberResponse.CONFIRMED)
 
             val thrown = assertThrows(IllegalArgumentException::class.java) {
                 controller.respond(REHEARSAL_ID, request)

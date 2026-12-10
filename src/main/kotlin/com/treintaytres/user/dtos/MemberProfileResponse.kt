@@ -52,12 +52,23 @@ data class MemberProfileInstrumentResponse(
 data class PrimaryInstrumentRequest(val playedInstrumentTypeId: Long? = null)
 
 /**
- * One year of a member's attendance.
+ * One year of a member's attendance and answers.
  *
- * `convoked` counts the member's `person_ensayo` rows, and the four answers count each value
- * of the `attendance` enum that is an answer. A row still `INVITED` therefore counts towards
- * `convoked` and towards none of the four, which is what it is: a convocation nobody answered
- * yet.
+ * The year holds two independent facts per convocation, so it reports them apart and counts the
+ * pair the owner asked for:
+ *
+ * - `convoked` counts the member's `person_ensayo` rows.
+ * - `confirmed`, `denied` and `noAnswer` split those rows by the member's `response`. `INVITED`
+ *   is both the initial state and "no answer recorded", so every row lands in exactly one of
+ *   the three: `confirmed + denied + noAnswer = convoked`.
+ * - `attended`, `missed` and `unmarked` split the same rows by the leader's `attendance`.
+ *   `PENDING` means not marked yet, so `attended + missed + unmarked = convoked`.
+ * - `confirmedButMissed` counts rows where both facts say something different — the member said
+ *   they would come and the leader recorded that they did not. That is the number the owner
+ *   asked for, counted instead of left to the client as a cross-tab.
+ *
+ * The four original counters keep counting exactly what they counted before the columns were
+ * split: a row's `response` is what its single old value said when that value was an answer.
  */
 data class MemberAttendanceYearResponse(
     val year: Int,
@@ -66,4 +77,7 @@ data class MemberAttendanceYearResponse(
     val denied: Int,
     val attended: Int,
     val missed: Int,
+    val noAnswer: Int,
+    val unmarked: Int,
+    val confirmedButMissed: Int,
 )

@@ -86,7 +86,8 @@ class RehearsalMembersRouteTest {
             REHEARSAL_ID, GROUP_ID
         )
         jdbc.update(
-            "INSERT INTO person_ensayo (person_id, ensayo_id, attendance, register_at) VALUES (?, ?, 'INVITED', ?)",
+            "INSERT INTO person_ensayo (person_id, ensayo_id, response, attendance, register_at) "
+                + "VALUES (?, ?, 'INVITED', 'PENDING', ?)",
             CONVOKED_PERSON, REHEARSAL_ID, Timestamp.from(DATE)
         )
 
@@ -107,14 +108,15 @@ class RehearsalMembersRouteTest {
         assertEquals(1, body.size(), "only the convoked member is listed")
         val member = body[0]
         assertEquals(
-            setOf("id", "name", "attendance", "registerAt"),
+            setOf("id", "name", "response", "attendance", "registerAt"),
             fieldNames(member),
-            "the row carries a person's identifier, name and attendance"
+            "the row carries a person's identifier, name, answer and mark"
         )
         assertEquals(CONVOKED_PERSON, member.get("id").asLong(), "the id is the person's")
         assertNotEquals(CREATOR_LOGIN, member.get("id").asLong(), "and never the login's")
         assertEquals(personFullName(CONVOKED_PERSON), member.get("name").asText(), "the name is the person's")
-        assertEquals("INVITED", member.get("attendance").asText())
+        assertEquals("INVITED", member.get("response").asText(), "the answer is the member's")
+        assertEquals("PENDING", member.get("attendance").asText(), "the mark is the leader's, and nobody has marked it")
     }
 
     @Test

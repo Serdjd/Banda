@@ -1,13 +1,11 @@
 package com.treintaytres.rehearsal.models
 
 import com.treintaytres.shared.types.EnumBdType
-import com.treintaytres.shared.types.PgPointUserType
 import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.User
 import jakarta.persistence.*
 import org.hibernate.annotations.ColumnDefault
 import org.hibernate.annotations.Type
-import org.postgresql.geometric.PGpoint
 import java.time.Instant
 import java.time.LocalTime
 
@@ -29,9 +27,18 @@ class Rehearsal {
     @Column(name = "date", nullable = false)
     lateinit var date: Instant
 
-    @Type(PgPointUserType::class)
-    @Column(name = "location", nullable = false, columnDefinition = "point")
-    lateinit var location: PGpoint
+    /**
+     * The venue this rehearsal is held at, from the rehearsal venue catalog.
+     *
+     * `null` means no venue, which is the permanent state of a rehearsal created before the
+     * catalog existed: the legacy `ensayo.location point` column still holds its coordinates,
+     * but a point has no name to turn into a venue, so nothing is fabricated from it. The
+     * legacy column is not mapped any more; it is kept, and nullable, only so its data is not
+     * destroyed.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    var location: RehearsalLocation? = null
 
     @Enumerated(EnumType.STRING)
     @Type(EnumBdType.StateUserType::class)
