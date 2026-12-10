@@ -171,6 +171,7 @@ class RehearsalConvocationTest {
     fun `an unknown section is rejected with a clear error and creates nothing`() {
         val rehearsalsBefore = count("ensayo")
         val attendancesBefore = count("person_ensayo")
+        val convocationsBefore = countConvokedGroups()
 
         val thrown = assertThrows(EntityNotFoundException::class.java) {
             rehearsalService.save(request(listOf(GROUP_A, UNKNOWN_GROUP)))
@@ -179,12 +180,13 @@ class RehearsalConvocationTest {
         assertEquals("Group with id $UNKNOWN_GROUP not found", thrown.message)
         assertEquals(rehearsalsBefore, count("ensayo"), "no rehearsal may be created")
         assertEquals(attendancesBefore, count("person_ensayo"), "no attendance row may be created")
-        assertEquals(0L, countConvokedGroups())
+        assertEquals(convocationsBefore, countConvokedGroups(), "and no convocation may be recorded")
     }
 
     @Test
     fun `a rehearsal that coincides with an existing one is still rejected`() {
         val rehearsalsBefore = count("ensayo")
+        val convocationsBefore = countConvokedGroups()
 
         // A taken slot is invalid input: `InvalidRequestException` is what the advice answers as a
         // 400 with this message as `detail`, so the client can tell it from a server fault.
@@ -194,6 +196,7 @@ class RehearsalConvocationTest {
 
         assertEquals("An existing rehearsal coincides with the new one.", thrown.message)
         assertEquals(rehearsalsBefore, count("ensayo"))
+        assertEquals(convocationsBefore, countConvokedGroups(), "and no convocation may be recorded")
     }
 
     @Test
