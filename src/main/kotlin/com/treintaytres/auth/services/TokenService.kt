@@ -23,6 +23,7 @@ class TokenService(
     fun generateToken(groupId: Long, inviteeEmail: String): InvitationResponse {
         val user = currentUser()
         require(inviteeEmail.isNotBlank()) { "Invitee email must not be blank" }
+        val recipient = inviteeEmail.trim()
         val group = groupRepository.findById(groupId).orElseThrow {
             EntityNotFoundException("Group with id $groupId not found")
         }
@@ -33,11 +34,13 @@ class TokenService(
             this.createdBy = user
             this.token = uuid
             this.group = group
-            this.inviteeEmail = inviteeEmail.trim()
+            this.inviteeEmail = recipient
         }
         val tokenSaved = tokenRepository.save(token)
         return InvitationResponse(
             token = uuid,
+            inviteeMail = recipient,
+            groupId = group.id,
             createdBy = user.email!!,
             createdAt = tokenSaved.createdAt,
             expiresAt = tokenSaved.expiredAt

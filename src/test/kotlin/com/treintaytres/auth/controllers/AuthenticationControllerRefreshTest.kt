@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
 
 class AuthenticationControllerRefreshTest {
@@ -40,25 +41,25 @@ class AuthenticationControllerRefreshTest {
     }
 
     @Test
-    fun `an unknown refresh token answers 401 without credentials`() {
+    fun `an unknown refresh token answers 401 with a detail and no credentials`() {
         Mockito.doAnswer { throw InvalidTokenException() }
             .`when`(authenticationService).refresh(Mockito.anyString(), Mockito.anyString(), Mockito.anyString())
 
         val response = controller.refreshToken(RefreshTokenRequest("unknown-refresh-token"))
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.statusCode)
-        assertNull(response.body)
+        assertEquals("The refresh token is not valid", (response.body as ProblemDetail).detail)
     }
 
     @Test
-    fun `an expired refresh token answers 401 without credentials`() {
+    fun `an expired refresh token answers 401 with a detail and no credentials`() {
         Mockito.doAnswer { throw TokenExpiredException() }
             .`when`(authenticationService).refresh(Mockito.anyString(), Mockito.anyString(), Mockito.anyString())
 
         val response = controller.refreshToken(RefreshTokenRequest("stale-refresh-token"))
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.statusCode)
-        assertNull(response.body)
+        assertEquals("The refresh token has expired", (response.body as ProblemDetail).detail)
     }
 
     @Test
@@ -69,7 +70,7 @@ class AuthenticationControllerRefreshTest {
         val response = controller.refreshToken(null)
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.statusCode)
-        assertNull(response.body)
+        assertEquals("The refresh token is not valid", (response.body as ProblemDetail).detail)
     }
 
     @Test
@@ -80,6 +81,7 @@ class AuthenticationControllerRefreshTest {
         val response = controller.refreshToken(RefreshTokenRequest())
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.statusCode)
+        assertEquals("The refresh token is not valid", (response.body as ProblemDetail).detail)
         Mockito.verify(authenticationService).refresh("", "", "")
     }
 

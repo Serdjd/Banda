@@ -67,6 +67,8 @@ class InvitationControllerAuthorizationTest {
     fun `admins and group leaders can issue invitations for the selected group`() {
         val response = InvitationResponse(
             token = UUID.randomUUID(),
+            inviteeMail = "invitee@example.test",
+            groupId = 7L,
             createdBy = "leader@example.test",
             createdAt = Instant.now(),
             expiresAt = Instant.now().plusSeconds(86_400)
@@ -89,16 +91,18 @@ class InvitationControllerAuthorizationTest {
     }
 
     @Test
-    fun `blank invitee email returns bad request without sending mail`() {
+    fun `blank invitee email is rejected before any mail is sent`() {
         Mockito.`when`(tokenService.generateToken(7L, ""))
             .thenThrow(IllegalArgumentException("Invitee email must not be blank"))
         authenticateAs("ROLE_ADMIN")
 
-        val response = runBlocking {
-            invitationController.invite(InvitationRequest("   ", 7L))
+        // The controller does not build the failure itself: `require(...)` is invalid input and the
+        // advice answers it as a 400 with that message as `detail`, which
+        // `GlobalExceptionHandlerBindingTest` pins. What this test guards is that nothing is mailed.
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { invitationController.invite(InvitationRequest("   ", 7L)) }
         }
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.statusCode)
         assertEquals(null, mailService.sentInvitation)
     }
 
