@@ -125,7 +125,8 @@ class InvitationMailFailureTest {
         assertNull(storedToken.user, "the invitation must be unused")
         assertNull(storedToken.usedAt, "the invitation must be unused")
         assertFalse(storedToken.isExpired(), "the invitation must not be expired")
-        assertEquals(1, mailService.attempts)
+        awaitMail { mailService.attempts == 1 }
+        assertEquals(1, mailService.attempts, "the mail is sent from a coroutine, so the request does not wait for it")
     }
 
     @Test
@@ -134,6 +135,9 @@ class InvitationMailFailureTest {
         val controller = InvitationController(ThrowingMailService(failure), tokenService())
 
         runBlocking { controller.invite(InvitationRequest("invitee@example.test", activeGroup.id)) }
+        awaitMail {
+            logAppender.list.any { it.throwableProxy?.className == MailSendException::class.java.name }
+        }
 
         val logged = logAppender.list.filter { it.level.isGreaterOrEqual(Level.WARN) }
         val event = logged.singleOrNull { it.throwableProxy?.className == MailSendException::class.java.name }
@@ -160,7 +164,8 @@ class InvitationMailFailureTest {
         assertEquals(HttpStatus.CREATED, response.statusCode)
         val body = requireNotNull(response.body)
         assertTrue(storedTokens.containsKey(body.token))
-        val sent = requireNotNull(mailService.sentInvitation)
+        awaitMail { mailService.sentInvitation != null }
+        val sent = requireNotNull(mailService.sentInvitation) { "the invitation must be mailed" }
         assertEquals(body.token.toString(), sent.token)
         assertEquals("invitee@example.test", sent.inviteeMail)
         assertSame(activeGroup, requireNotNull(storedTokens[body.token]).group)
@@ -178,6 +183,19 @@ class InvitationMailFailureTest {
         assertEquals("Group with id 999 not found", error.message)
         assertTrue(storedTokens.isEmpty())
         assertNull(mailService.sentInvitation)
+    }
+
+    /**
+     * The controller sends the invitation from a coroutine so that a mail outage cannot fail the
+     * request, so the assertions wait for it, bounded, instead of assuming it already happened.
+     */
+    private fun awaitMail(timeoutMs: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("the mail was never sent within ${timeoutMs}ms")
     }
 
     private class ThrowingMailService(private val failure: RuntimeException) : MailService {

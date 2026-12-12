@@ -83,7 +83,13 @@ class InvitationControllerAuthorizationTest {
             }
 
             assertEquals(response, result.body)
-            assertTrue(mailService.sentInvitation != null)
+
+            // The mail leaves from a coroutine, so it is awaited, bounded, instead of assumed.
+            val deadline = System.currentTimeMillis() + 5_000
+            while (mailService.sentInvitation == null && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10)
+            }
+            assertTrue(mailService.sentInvitation != null, "the invitation must be mailed")
             assertEquals("invitee@example.test", mailService.sentInvitation?.inviteeMail)
         }
 
