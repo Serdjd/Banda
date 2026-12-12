@@ -135,7 +135,7 @@ class PersonService (
 
     private fun activeGroup(groupId: Long) = groupRepository.findById(groupId).orElseThrow {
         EntityNotFoundException("Group with id $groupId not found")
-    }.also { require(it.active) { "Inactive groups cannot be selected for new people" } }
+    }.also { require(it.active) { "Person group must be active" } }
 
     private fun activeTags(ids: Set<Long>, preservedInactiveIds: Set<Long> = emptySet()): List<Tag> {
         val entries = tagRepository.findAllById(ids).toList()

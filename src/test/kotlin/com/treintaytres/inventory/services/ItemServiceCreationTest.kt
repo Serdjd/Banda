@@ -59,6 +59,8 @@ class ItemServiceCreationTest {
         assertEquals(103L, instrumentCaptor.value.serialCode)
         assertEquals("CL-103", response.code)
         assertEquals("Clarinets", response.category)
+        // S5: the projection answers the stored spelling, never a lowercased copy.
+        assertEquals("AVAILABLE", response.status)
     }
 
     @Test
@@ -150,6 +152,7 @@ class ItemServiceCreationTest {
         assertEquals(104L, captor.value.serialCode)
         assertEquals("3XL", captor.value.size)
         assertEquals("UN-104", response.code)
+        assertEquals("AVAILABLE", response.status)
     }
 
     @Test
@@ -450,7 +453,7 @@ class ItemServiceCreationTest {
         ).listUniforms().single()
 
         assertEquals("costume", response.itemType)
-        assertEquals("available", response.status)
+        assertEquals("AVAILABLE", response.status)
     }
 
     @Test

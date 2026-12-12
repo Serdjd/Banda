@@ -1,6 +1,7 @@
 package com.treintaytres.inventory.services
 
 import com.treintaytres.inventory.models.Instrument
+import com.treintaytres.inventory.models.Item
 import com.treintaytres.inventory.models.ItemAssignment
 import com.treintaytres.inventory.models.ItemHistory
 import com.treintaytres.inventory.models.ItemHistoryAction
@@ -20,6 +21,7 @@ import com.treintaytres.user.models.User
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito
@@ -43,9 +45,46 @@ class InventoryOperationsServiceTest {
         val history = Mockito.mock(ItemHistoryRepository::class.java)
         val service = service(items, assignments, people, history)
 
-        assertThrows(IllegalArgumentException::class.java) {
+        val error = assertThrows(IllegalArgumentException::class.java) {
             service.assign(8L, 22L)
         }
+
+        // S6: the detail has to name what blocked the transition, not only the bare rule.
+        assertTrue(error.message!!.contains("MAINTENANCE"), "message was " + error.message)
+        assertTrue(error.message!!.contains("AVAILABLE"), "message was " + error.message)
+        Mockito.verify(assignments, Mockito.never()).save(Mockito.any(ItemAssignment::class.java))
+        Mockito.verify(history, Mockito.never()).save(Mockito.any(ItemHistory::class.java))
+    }
+
+    @Test
+    fun `a status change blocked by an active assignment names the current status`() {
+        val instrument = instrument(statusName = "ASSIGNED")
+        val person = Person().apply { id = 8L; fullName = "Example Musician"; group = Group().apply { id = 3L } }
+        val assignment = ItemAssignment().apply {
+            id = 31L
+            this.person = person
+            this.item = instrument
+        }
+        val maintenance = ItemStatus().apply { id = 3L; name = "MAINTENANCE" }
+        val items = Mockito.mock(ItemRepository::class.java)
+        Mockito.`when`(items.findById(22L)).thenReturn(Optional.of(instrument))
+        val assignments = Mockito.mock(ItemAssignmentRepository::class.java)
+        Mockito.`when`(assignments.findByItem_IdAndReturnedAtIsNull(22L)).thenReturn(assignment)
+        val statuses = Mockito.mock(ItemStatusRepository::class.java)
+        Mockito.`when`(statuses.findById(3L)).thenReturn(Optional.of(maintenance))
+        val history = Mockito.mock(ItemHistoryRepository::class.java)
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            service(items, assignments, Mockito.mock(PersonRepository::class.java), history, statuses)
+                .changeStatus(22L, 3L, null)
+        }
+
+        // S6: both the stored status and the intended one, plus the assignment that blocked it.
+        assertTrue(error.message!!.contains("ASSIGNED"), "message was " + error.message)
+        assertTrue(error.message!!.contains("MAINTENANCE"), "message was " + error.message)
+        assertTrue(error.message!!.contains("Example Musician"), "message was " + error.message)
+        assertEquals("ASSIGNED", instrument.status.name)
+        Mockito.verify(items, Mockito.never()).save(Mockito.any(Item::class.java))
         Mockito.verify(assignments, Mockito.never()).save(Mockito.any(ItemAssignment::class.java))
         Mockito.verify(history, Mockito.never()).save(Mockito.any(ItemHistory::class.java))
     }
@@ -231,7 +270,7 @@ class InventoryOperationsServiceTest {
     }
 
     @Test
-    fun `history event names match the frontend lowercase contract`() {
+    fun `history event names follow the stored spelling`() {
         val instrument = instrument(statusName = "AVAILABLE")
         val location = Location().apply { id = 5L; name = "Storage" }
         val historyEntry = ItemHistory().apply {
@@ -252,7 +291,7 @@ class InventoryOperationsServiceTest {
             history
         ).itemHistory(22L)
 
-        assertEquals("location_changed", events.single().action)
+        assertEquals("LOCATION_CHANGED", events.single().action)
     }
 
     @Test

@@ -69,6 +69,15 @@ class GlobalExceptionHandler {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)
                 errorDetail.setProperty("description", "The request is not valid")
             }
+            // S1: `require(...)` throws IllegalArgumentException and is the dominant validation
+            // convention in this repository (inventory, people and the catalogs), so without
+            // its own branch every rejected payload was reported as a 500 server fault. It is
+            // invalid input, and it answers like the one above. A genuine programming error is
+            // still a 500 as long as it is not this type.
+            is IllegalArgumentException -> {
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)
+                errorDetail.setProperty("description", "The request is not valid")
+            }
             is HttpMediaTypeNotAcceptableException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_ACCEPTABLE, e.message)
                 errorDetail.setProperty("description", "The requested representation is not available")

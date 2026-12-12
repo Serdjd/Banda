@@ -43,6 +43,19 @@ class GlobalExceptionHandlerBindingTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), problem.status)
     }
 
+    // S1: `require(...)` throws IllegalArgumentException, which is the dominant validation
+    // convention in this repository, so it answers invalid input instead of a server fault.
+    @Test
+    fun `a require failure answers bad request with its own message`() {
+        val problem = advice.handleException(
+            IllegalArgumentException("Instrument name must not be blank")
+        )
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), problem.status)
+        assertEquals("Instrument name must not be blank", problem.detail)
+        assertEquals("The request is not valid", problem.properties?.get("description"))
+    }
+
     @Test
     fun `an unexpected failure never echoes its message`() {
         val problem = advice.handleException(
