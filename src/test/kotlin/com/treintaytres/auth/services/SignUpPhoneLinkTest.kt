@@ -123,6 +123,29 @@ class SignUpPhoneLinkTest {
     }
 
     @Test
+    fun `a member who already has an account is refused instead of tripping the constraint`() {
+        val email = "second@link.test"
+        val (first, _) = authenticationService.signUp(request("first@link.test", MEMBER_PHONE_DIGITS), invitationFor("first@link.test"))
+        entityManager.flush()
+        assertEquals(MEMBER, first.person.id, "the first registration links to the member")
+
+        val refused = assertThrows(InvalidRequestException::class.java) {
+            authenticationService.signUp(request(email, MEMBER_PHONE_DIGITS), invitationFor(email))
+        }
+
+        assertEquals(
+            "The member registered with phone $MEMBER_PHONE_DIGITS already has an account",
+            refused.message
+        )
+        assertEquals(null, userByEmail(email), "and the second account is not created")
+        assertEquals(
+            1L,
+            countAccountsOnMember(MEMBER),
+            "the member keeps exactly one account: `user.person_id` is unique"
+        )
+    }
+
+    @Test
     fun `a member cannot be created with a phone another member already has`() {
         val refused = assertThrows(IllegalArgumentException::class.java) {
             personService.createPerson(personRequest("QA Duplicate", MEMBER_PHONE_DIGITS))
@@ -184,6 +207,12 @@ class SignUpPhoneLinkTest {
         "SELECT count(*) FROM person WHERE regexp_replace(phone, '[^0-9]', '', 'g') = ?",
         Long::class.java,
         digits
+    )!!
+
+    private fun countAccountsOnMember(personId: Long): Long = jdbc.queryForObject(
+        "SELECT count(*) FROM \"user\" WHERE person_id = ?",
+        Long::class.java,
+        personId
     )!!
 
     private fun userByEmail(email: String): Long? = jdbc.query(

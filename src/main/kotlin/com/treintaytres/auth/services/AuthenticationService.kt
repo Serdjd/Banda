@@ -58,6 +58,16 @@ class AuthenticationService(
         // `600 777 321` and `600777321` are the same phone to a person.
         val person = linkablePerson(phone)
 
+        // `user.person_id` is unique, so a member who already has an account cannot receive a
+        // second one. Without this check the insert below fails on the constraint and the client
+        // gets a server error for a case that is ordinary: somebody who registered already trying
+        // again with the same phone.
+        if (userRepository.findByPersonId(person.id) != null) {
+            throw InvalidRequestException(
+                "The member registered with phone $phone already has an account"
+            )
+        }
+
         // The administrator's record wins: registration only fills the instruments when the member
         // has none yet, and never renames the member or moves them to another section.
         if (person.playedInstrumentTypes.isEmpty() && playedInstrumentTypes.isNotEmpty()) {

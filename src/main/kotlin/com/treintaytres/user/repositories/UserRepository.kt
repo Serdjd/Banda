@@ -22,4 +22,14 @@ interface UserRepository : JpaRepository<User, Long> {
     @Query("select u from User u left join fetch u.person")
     fun findAllWithPerson(): List<User>
 
+    /**
+     * The account attached to a member, if any.
+     *
+     * `person.user` cannot answer this reliably inside the transaction that just created the
+     * account: the association is mapped by `user.person_id`, so a `Person` already in the
+     * persistence context keeps the value it had when it was loaded and the constraint fires
+     * instead of the check. Asking the `user` table is the only read that sees the row.
+     */
+    fun findByPersonId(personId: Long): User?
+
 }
