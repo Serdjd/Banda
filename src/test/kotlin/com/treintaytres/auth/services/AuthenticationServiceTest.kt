@@ -25,7 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder
 
 class AuthenticationServiceTest {
     @Test
-    fun `signup creates a musician person in the group bound to the invitation`() {
+    fun `signup links a musician account to the member the administrator created`() {
         val personRepository = Mockito.mock(PersonRepository::class.java)
         val playedInstrumentTypeRepository = Mockito.mock(PlayedInstrumentTypeRepository::class.java)
         val altoType = PlayedInstrumentType().apply { id = 31L; name = "Alto saxophone" }
@@ -46,6 +46,15 @@ class AuthenticationServiceTest {
         }
 
         Mockito.`when`(passwordEncoder.encode("plain-password")).thenReturn("encoded-password")
+        // QA-B07: registration never creates a member. The administrator already did, and the phone
+        // is what finds it.
+        val existingMember = Person().apply {
+            id = 41L
+            fullName = "Ana García"
+            phone = "1234567890"
+            this.group = group
+        }
+        Mockito.`when`(personRepository.findByPhoneDigits("1234567890")).thenReturn(listOf(existingMember))
         Mockito.`when`(personRepository.save(Mockito.any(Person::class.java)))
             .thenAnswer { invocation -> invocation.getArgument<Person>(0) }
         Mockito.`when`(userRepository.save(Mockito.any(User::class.java)))
@@ -78,13 +87,17 @@ class AuthenticationServiceTest {
         val (user, refreshToken) = service.signUp(request, invitation)
         val personCaptor = ArgumentCaptor.forClass(Person::class.java)
         Mockito.verify(personRepository).save(personCaptor.capture())
-        val createdPerson = personCaptor.value
+        val linked = personCaptor.value
 
-        assertEquals("Ana García", createdPerson.fullName)
-        assertSame(group, createdPerson.group)
-        assertEquals("1234567890", createdPerson.phone)
-        assertEquals(setOf(31L, 32L), createdPerson.playedInstrumentTypes.map { it.id }.toSet())
-        assertSame(createdPerson, user.person)
+        assertSame(existingMember, linked, "the member that is written is the one already registered")
+        assertEquals("1234567890", linked.phone, "the administrator's phone is kept")
+        assertSame(group, linked.group, "and the administrator's section wins over the invitation's")
+        assertEquals(
+            setOf(31L, 32L),
+            linked.playedInstrumentTypes.map { it.id }.toSet(),
+            "the instruments the member declared are added to a member who had none"
+        )
+        assertSame(linked, user.person)
         assertEquals(Role.MUSICIAN, user.role)
         assertEquals("encoded-password", user.password)
         assertEquals(true, refreshToken.isNotBlank())
@@ -277,6 +290,13 @@ class AuthenticationServiceTest {
         val playedInstrumentTypeRepository = Mockito.mock(PlayedInstrumentTypeRepository::class.java)
         Mockito.`when`(playedInstrumentTypeRepository.findAllById(requestedIds)).thenReturn(availableTypes)
         val personRepository = Mockito.mock(PersonRepository::class.java)
+        val existingMember = Person().apply {
+            id = 41L
+            fullName = "Ana García"
+            phone = "1234567890"
+            group = Group().apply { id = 7L; name = "Clarinet section" }
+        }
+        Mockito.`when`(personRepository.findByPhoneDigits("1234567890")).thenReturn(listOf(existingMember))
         Mockito.`when`(personRepository.save(Mockito.any(Person::class.java)))
             .thenAnswer { invocation -> invocation.getArgument<Person>(0) }
         val userRepository = Mockito.mock(UserRepository::class.java)
@@ -315,9 +335,9 @@ class AuthenticationServiceTest {
             invitation
         )
 
-        val captor = ArgumentCaptor.forClass(Person::class.java)
-        Mockito.verify(personRepository).save(captor.capture())
-        return captor.value
+        // The member is the one the administrator created; registration mutates it in memory when it
+        // fills the instruments, and writes nothing when there is nothing to fill.
+        return existingMember
     }
 
     private fun createService(

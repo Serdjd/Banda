@@ -2,6 +2,7 @@ package com.treintaytres.auth.services
 
 import com.treintaytres.auth.dtos.requests.LoginUserRequest
 import com.treintaytres.auth.dtos.requests.RegisterUserRequest
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
 import com.treintaytres.auth.models.Token
 import com.treintaytres.inventory.repositories.PersonRepository
@@ -47,24 +48,27 @@ class AuthenticationService(
             playedInstrumentTypes.size == dto.playedInstrumentTypeIds.size &&
                 playedInstrumentTypes.all(PlayedInstrumentType::active)
         ) { "All selected played instrument types must exist and be active" }
-        val person = personRepository.save(
-            Person().apply {
-                fullName = listOf(dto.username, dto.surnames)
-                    .map(String::trim)
-                    .filter(String::isNotEmpty)
-                    .joinToString(" ")
-                this.group = group
-                this.phone = phone
-                this.playedInstrumentTypes = playedInstrumentTypes.toMutableSet()
-                // S10: whoever plays an instrument has one primary, and `V5`'s backfill rule —
-                // the lowest `played_instrument_type_id` of the member's own instruments — is the
-                // only choice that is stable, total and independent of row order, so registration
-                // applies the same rule instead of opening a second one. `V5` cannot cover this
-                // row: it ran before the member existed. A member who plays nothing keeps NULL,
-                // because there is no instrument to name and inventing one would be a lie.
-                this.primaryPlayedInstrumentType = playedInstrumentTypes.minByOrNull { it.id }
-            }
-        )
+        // The member is created by an administrator and the registration attaches the account to
+        // that row — the owner's rule, verbatim: «él crea las personas con teléfono y, cuando se
+        // registren, les pida el teléfono y automáticamente se linkee el usuario con la persona que
+        // ya tenía creada». Registration therefore never creates a member: doing so duplicated one
+        // per signup and left the account attached to a row nobody had reviewed.
+        //
+        // The phone is compared by its digits, because it is typed by hand in both places and
+        // `600 777 321` and `600777321` are the same phone to a person.
+        val person = linkablePerson(phone)
+
+        // The administrator's record wins: registration only fills the instruments when the member
+        // has none yet, and never renames the member or moves them to another section.
+        if (person.playedInstrumentTypes.isEmpty() && playedInstrumentTypes.isNotEmpty()) {
+            person.playedInstrumentTypes = playedInstrumentTypes.toMutableSet()
+            // S10: whoever plays an instrument has one primary, and `V5`'s backfill rule — the
+            // lowest `played_instrument_type_id` of the member's own instruments — is the only
+            // choice that is stable, total and independent of row order, so registration applies
+            // the same rule instead of opening a second one.
+            person.primaryPlayedInstrumentType = playedInstrumentTypes.minByOrNull { it.id }
+            personRepository.save(person)
+        }
         val user = User().apply {
             email = dto.email.trim()
             pass = passwordEncoder.encode(dto.password)
@@ -76,6 +80,31 @@ class AuthenticationService(
         tokenService.consumeToken(invitation.id!!, resultUser.id!!)
 
         return Pair(resultUser, token)
+    }
+
+    /**
+     * The one member whose phone reads as [phone], or a refusal that says what to do.
+     *
+     * No match is invalid input and names the reason: an administrator has to create the member
+     * first. A tie is also invalid input — the phone column has no unique constraint and the
+     * stored data already holds duplicates, so choosing one would attach the account to whichever
+     * row the planner returned first.
+     */
+    private fun linkablePerson(phone: String): Person {
+        val digits = phone.filter(Char::isDigit)
+        val matches = personRepository.findByPhoneDigits(digits)
+
+        return when (matches.size) {
+            1 -> matches.single()
+            0 -> throw InvalidRequestException(
+                "No member is registered with phone $phone; an administrator has to create the " +
+                    "member before the account is registered"
+            )
+            else -> throw InvalidRequestException(
+                "More than one member is registered with phone $phone; an administrator has to " +
+                    "leave one of them with that phone before the account is registered"
+            )
+        }
     }
 
     fun authenticate(dto: LoginUserRequest): Pair<User, String> {
