@@ -69,6 +69,24 @@ interface PersonRepository : JpaRepository<Person, Long> {
     )
     fun findByPhoneDigits(@Param("digits") digits: String): List<Person>
 
+    /**
+     * Serialises registrations for one phone, the way the invitation is serialised by its address.
+     *
+     * Registration either links an existing member or creates one; two simultaneous registrations
+     * with a phone nobody holds yet would both find nothing and both create a member. The lock is
+     * an advisory one held until the transaction ends, so it blocks no row, no reader and no other
+     * phone — only the same number in the same instant.
+     *
+     * The wrapper is what makes this callable from Spring Data: `pg_advisory_xact_lock` returns
+     * `void`, which comes back as an unmappable column, so it is taken inside a subquery and the
+     * count is read instead — counting it has to evaluate it.
+     */
+    @Query(
+        value = "SELECT count(*) FROM (SELECT pg_advisory_xact_lock(hashtext(:digits))) AS acquired",
+        nativeQuery = true
+    )
+    fun lockMemberFor(@Param("digits") digits: String): Long
+
     @Query(
         value = """
             SELECT p.id AS id, p.fullname AS fullName,

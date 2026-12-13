@@ -99,3 +99,12 @@ L6 — Answer to the person question, and the decisions of this round:
 - Registration does **not** create a member. Since `db3dc3d` it refuses with `400 No member is registered with phone …; an administrator has to create the member before the account is registered`. It used to create one, and that is what duplicated the member per signup.
 - Idempotency instead of a lock, as the owner proposed: for invitations, the same call twice answers the same invitation; for registration, the same call twice answers the same `400`. The advisory lock is what makes the invitation idempotent under concurrency, and it locks nothing anyone else reads.
 - Live probes (2026-12-13): an invitation for an address that already has an account, followed by a signup with a valid token and a free phone, answers **500** with `duplicate key value violates unique constraint "users_email"` in the log. The database holds nine live invitations, three of them for the same address (`qa.q4.link@banda.test`, ids 6, 7, 52), which is why the unique index is not the route.
+
+L7 — Owner correction on the registration rule (2026-12-13), verbatim:
+> pues lo del teléfono no debería de funcionar así, la idea era que si cuando alguien se registra, el sistema encuentra que había alguien con ese mismo teléfono y sin user, linkea el usuario con la persona. Y que si no lo encuentra, le deje registrarse y se cree tanto user como person.
+
+S9 — Registration links, or creates, and never duplicates.
+Acceptance: with one member holding the phone and no account, the account links to it (the administrator's name and section win; declared instruments are added only when the member has none). With **nobody** holding the phone, the registration creates the member (name from the signup, phone, the section the invitation names, the instruments and their primary) and the account. A member who already has an account is refused with its 400, a phone shared by two members is refused as ambiguous, and two simultaneous registrations of a phone nobody holds create exactly one member: the decision is serialised per phone with `pg_advisory_xact_lock(hashtext(digits))`, the same shape the invitation lock has by address.
+Checks: the three branches above, plus a test that the freshly created member holds the phone exactly once.
+
+L8 — What this corrects: the previous round refused a phone nobody had, which the owner had not asked for. The refusal existed only to stop the duplication the old code produced, and it is no longer needed now that the lookup, the creation and the phone lock are in place.

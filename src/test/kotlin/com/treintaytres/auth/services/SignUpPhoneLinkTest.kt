@@ -85,21 +85,28 @@ class SignUpPhoneLinkTest {
     }
 
     @Test
-    fun `a registration with a phone nobody has creates no member and says what to do`() {
+    fun `a registration with a phone nobody has creates the member and the account`() {
         val email = "unknown@link.test"
         val membersBefore = countMembers()
 
-        val refused = assertThrows(InvalidRequestException::class.java) {
-            authenticationService.signUp(request(email, NOBODY_PHONE), invitationFor(email))
-        }
+        val (user, _) = authenticationService.signUp(request(email, NOBODY_PHONE), invitationFor(email))
+        entityManager.flush()
 
         assertEquals(
-            "No member is registered with phone $NOBODY_PHONE; an administrator has to create the " +
-                "member before the account is registered",
-            refused.message
+            membersBefore + 1,
+            countMembers(),
+            "the member the owner did not create is created by the registration"
         )
-        assertEquals(membersBefore, countMembers(), "no member may be created by a registration")
-        assertEquals(null, userByEmail(email), "and no account either")
+        val member = user.person
+        assertEquals(NOBODY_PHONE, member.phone)
+        assertEquals("QA Registro", member.fullName, "named from what the registration declared")
+        assertEquals(GROUP, member.group.id, "and placed in the section the invitation names")
+        assertEquals(
+            1L,
+            countMembersWithDigits(NOBODY_PHONE),
+            "exactly one member holds that phone"
+        )
+        assertEquals(user.id, userByEmail(email), "the account is the one just created")
     }
 
     @Test

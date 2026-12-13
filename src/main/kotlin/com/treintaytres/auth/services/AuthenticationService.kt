@@ -56,17 +56,11 @@ class AuthenticationService(
         //
         // The phone is compared by its digits, because it is typed by hand in both places and
         // `600 777 321` and `600777321` are the same phone to a person.
-        val person = linkablePerson(phone)
-
-        // `user.person_id` is unique, so a member who already has an account cannot receive a
-        // second one. Without this check the insert below fails on the constraint and the client
-        // gets a server error for a case that is ordinary: somebody who registered already trying
-        // again with the same phone.
-        if (userRepository.findByPersonId(person.id) != null) {
-            throw InvalidRequestException(
-                "The member registered with phone $phone already has an account"
-            )
-        }
+        val fullName = listOf(dto.username, dto.surnames)
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .joinToString(" ")
+        val person = resolvePerson(phone, fullName, group, playedInstrumentTypes)
 
         // The administrator's record wins: registration only fills the instruments when the member
         // has none yet, and never renames the member or moves them to another section.
@@ -93,28 +87,62 @@ class AuthenticationService(
     }
 
     /**
-     * The one member whose phone reads as [phone], or a refusal that says what to do.
+     * The member this registration belongs to, created when nobody holds the phone yet.
      *
-     * No match is invalid input and names the reason: an administrator has to create the member
-     * first. A tie is also invalid input — the phone column has no unique constraint and the
-     * stored data already holds duplicates, so choosing one would attach the account to whichever
-     * row the planner returned first.
+     * The owner's rule, verbatim: «la idea era que si cuando alguien se registra, el sistema
+     * encuentra que había alguien con ese mismo teléfono y sin user, linkea el usuario con la
+     * persona. Y que si no lo encuentra, le deje registrarse y se cree tanto user como person».
+     *
+     * A member that already has an account is the one refusal left: `user.person_id` is unique, and
+     * a second account for the same member is not a registration, it is a retry of one that
+     * worked. A tie is refused too — the stored data holds duplicate phones, and choosing one
+     * would attach the account to whichever row the planner returned first.
      */
-    private fun linkablePerson(phone: String): Person {
+    private fun resolvePerson(
+        phone: String,
+        fullName: String,
+        group: Group,
+        playedInstrumentTypes: List<PlayedInstrumentType>
+    ): Person {
         val digits = phone.filter(Char::isDigit)
-        val matches = personRepository.findByPhoneDigits(digits)
 
-        return when (matches.size) {
-            1 -> matches.single()
-            0 -> throw InvalidRequestException(
-                "No member is registered with phone $phone; an administrator has to create the " +
-                    "member before the account is registered"
-            )
-            else -> throw InvalidRequestException(
+        // Two registrations with the same phone must not both find nobody and both create a member:
+        // the lock serialises the decision by number, the way the invitation is serialised by address.
+        personRepository.lockMemberFor(digits)
+
+        val matches = personRepository.findByPhoneDigits(digits)
+        if (matches.size > 1) {
+            throw InvalidRequestException(
                 "More than one member is registered with phone $phone; an administrator has to " +
                     "leave one of them with that phone before the account is registered"
             )
         }
+
+        val existing = matches.singleOrNull()
+        if (existing != null) {
+            if (userRepository.findByPersonId(existing.id) != null) {
+                throw InvalidRequestException(
+                    "The member registered with phone $phone already has an account"
+                )
+            }
+            return existing
+        }
+
+        // Nobody holds the phone: the person the owner did not create is created here, from what the
+        // registration declares, and the account attaches to it.
+        return personRepository.save(
+            Person().apply {
+                this.fullName = fullName
+                this.phone = phone
+                this.group = group
+                this.playedInstrumentTypes = playedInstrumentTypes.toMutableSet()
+                // S10: whoever plays an instrument has one primary, and `V5`'s backfill rule — the
+                // lowest `played_instrument_type_id` of the member's own instruments — is the only
+                // choice that is stable, total and independent of row order, so registration applies
+                // the same rule instead of opening a second one.
+                this.primaryPlayedInstrumentType = playedInstrumentTypes.minByOrNull { it.id }
+            }
+        )
     }
 
     fun authenticate(dto: LoginUserRequest): Pair<User, String> {
