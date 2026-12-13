@@ -69,3 +69,33 @@ L4 — Explorer evidence (2026-12-10), from `gentle-ai-explore`:
 - `AuthenticationController.kt:36-56` and `:74-102` answer every failure with `ResponseEntity.badRequest().build()` / `status(UNAUTHORIZED).build()`: no body, no `detail`.
 - `ItemService.kt:230,209,140,167` lowercase the status on projection; `InventoryOperationsService.kt:169` lowercases the history action while leaving the status upper case.
 - `InventoryOperationsService.kt:35-52,85-99` validate with `require(...)`; `PersonService.kt:40-53,136-167` likewise; none of those exceptions is mapped.
+
+## Specs (third round)
+
+### S7 — An invitation is issued once per person
+User decision (verbatim): «vale, que no te deje invitar a una persona que ya ha sido invitada o ya tenga cuenta. Y controlalo para que no se puedan recibir dos invitaciones a la vez.»
+Acceptance: `POST /invite` refuses, with `400` and a `detail`, when the invitee email already has an account (`An account with email … already exists`) and when a live invitation (unused) already exists for that email. A second call for the same email and the same section does not create a second invitation: it answers the pending one, with the same token. A pending invitation for a **different** section is refused with a `detail` that names it, because reusing the wrong section silently would invite the person to the wrong place.
+"Two at once" is guaranteed by `pg_advisory_xact_lock(hashtext(lower(email)))` taken inside the transaction **before** the check, so two concurrent calls serialise on the email: one creates, the other finds the row. No row lock on `person` or `user`, no new unique index, and no migration: the table already holds duplicate live invitations for one address (three for `qa.q4.link@banda.test`), so an index would fail to build and turn a data problem into a schema problem.
+Checks: account exists → 400, nothing created; same section twice → one row, same token, second answer identical; another section → 400 naming the pending one; two concurrent calls for a fresh email → exactly one row, both answers carry the same token.
+
+### S8 — Registration translates the two constraints it can violate
+Acceptance: `POST /auth/signup` answers `400` with a `detail` when the insert violates `person_unique` (`The member registered with phone … already has an account`) or `users_email` (`An account with email … already exists`), instead of a 500. Any other integrity violation stays a 500. This closes both the deterministic case — an invitation for an address that already has an account answers 500 today, observed live — and the rare race of two registrations for the same member, without any row lock: the same request twice now always gets the same clear answer.
+Checks: an account already using the address → 400 with that `detail` and no second account, the invitation left unused; the member already having an account → the existing 400; the two cases answer different `detail` texts.
+
+## Tasks (third round)
+
+| ID | Spec | Route | Commit |
+| --- | --- | --- | --- |
+| T6 | S7 — one invitation per person, idempotent, serialised by an advisory lock | worker | pending |
+| T7 | S8 — the two constraints answer 400 | worker | pending |
+| T8 | Regenerate the document and the delta | parent | pending |
+
+L5 — Third round, received from the owner (2026-12-13):
+> vale, que no te deje invitar a una persona que ya ha sido invitada o ya tenga cuenta. Y controlaló para que no se puedan recibir dos invitaciones a la vez.
+> Luego, responde a esto. Cuando se registra un usuario que no tenía persona creada, se crea la persona?
+> un segundo, mejor que meter un lock y si metemos idempotencia?
+
+L6 — Answer to the person question, and the decisions of this round:
+- Registration does **not** create a member. Since `db3dc3d` it refuses with `400 No member is registered with phone …; an administrator has to create the member before the account is registered`. It used to create one, and that is what duplicated the member per signup.
+- Idempotency instead of a lock, as the owner proposed: for invitations, the same call twice answers the same invitation; for registration, the same call twice answers the same `400`. The advisory lock is what makes the invitation idempotent under concurrency, and it locks nothing anyone else reads.
+- Live probes (2026-12-13): an invitation for an address that already has an account, followed by a signup with a valid token and a free phone, answers **500** with `duplicate key value violates unique constraint "users_email"` in the log. The database holds nine live invitations, three of them for the same address (`qa.q4.link@banda.test`, ids 6, 7, 52), which is why the unique index is not the route.

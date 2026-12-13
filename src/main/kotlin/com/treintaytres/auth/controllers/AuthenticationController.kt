@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirements
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
@@ -41,6 +42,9 @@ class AuthenticationController(
      * one, and a blank phone from an instrument type it cannot resolve — all of them 400, as the
      * contract declares. The success content is pinned because the wildcard return type would
      * otherwise document the body as an unnamed object.
+     *
+     * S8: the two constraints a registration can violate are also 400 with their own `detail`, and
+     * any other integrity failure is rethrown to stay the 500 nobody declared.
      */
     @PostMapping("/signup")
     @ApiResponse(
@@ -86,6 +90,8 @@ class AuthenticationController(
             signupProblem(
                 invalidPayload.message?.takeIf(String::isNotBlank) ?: INVALID_SIGNUP_PAYLOAD
             )
+        } catch (integrityFailure: DataIntegrityViolationException) {
+            integrityProblem(integrityFailure, registerUserRequest)
         }
     }
 
@@ -152,6 +158,46 @@ class AuthenticationController(
     private fun refreshProblem(detail: String): ResponseEntity<ProblemDetail> =
         problem(HttpStatus.UNAUTHORIZED, REFRESH_DESCRIPTION, detail)
 
+    /**
+     * S8: the two unique constraints a registration can violate are ordinary answers.
+     *
+     * Observed live: an invitation for an address that already has an account answered 500 with
+     * `duplicate key value violates unique constraint "users_email"`, and two registrations for
+     * the same member would race into `person_unique` the same way. Both are invalid input with a
+     * `detail` the client can show, so the same request twice now always gets the same clear
+     * answer. Any other integrity failure is rethrown here, so it still reaches the advice as the
+     * 500 nobody declared.
+     */
+    private fun integrityProblem(
+        failure: DataIntegrityViolationException,
+        request: RegisterUserRequest
+    ): ResponseEntity<ProblemDetail> = when (constraintNameOf(failure)) {
+        PERSON_UNIQUE -> signupProblem(
+            "The member registered with phone ${request.phone.trim()} already has an account"
+        )
+        USERS_EMAIL -> signupProblem(
+            "An account with email ${request.email.trim()} already exists"
+        )
+        else -> throw failure
+    }
+
+    /**
+     * The constraint the database refused, read from the message the driver produced: Hibernate
+     * states `duplicate key value violates unique constraint "users_email"` at the level that
+     * failed, and the whole cause chain is searched because a failure raised at commit wraps it
+     * twice. The name is the only part of that message this class uses.
+     */
+    private fun constraintNameOf(failure: Throwable): String? {
+        val messages = StringBuilder()
+        var current: Throwable? = failure
+        while (current != null) {
+            current.message?.let { messages.append(it).append(' ') }
+            current = current.cause
+        }
+        val reported = messages.toString()
+        return KNOWN_CONSTRAINTS.firstOrNull { reported.contains(it) }
+    }
+
     private fun problem(
         status: HttpStatus,
         description: String,
@@ -176,5 +222,10 @@ class AuthenticationController(
         // Same descriptions the advice uses for these two families; `detail` names the case.
         const val SIGNUP_DESCRIPTION = "The request is not valid"
         const val REFRESH_DESCRIPTION = "The request carries no valid refresh token"
+
+        // The two constraints of `public."user"` a registration can violate (S8).
+        const val PERSON_UNIQUE = "person_unique"
+        const val USERS_EMAIL = "users_email"
+        val KNOWN_CONSTRAINTS = listOf(PERSON_UNIQUE, USERS_EMAIL)
     }
 }

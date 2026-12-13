@@ -14,6 +14,7 @@ import com.treintaytres.shared.service.MailService
 import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.User
 import com.treintaytres.user.repositories.GroupRepository
+import com.treintaytres.user.repositories.UserRepository
 import jakarta.persistence.EntityNotFoundException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
@@ -74,13 +75,16 @@ class InvitationMailFailureTest {
                     row.prePersist()
                     storedTokens[row.token] = row
                 }
+                // A stubbed answer returns null for everything it does not name, and an empty
+                // repository answers an empty list.
+                "findLiveInvitationsByEmail" -> mutableListOf<Token>()
                 else -> null
             }
         }
         val groupRepository = Mockito.mock(GroupRepository::class.java)
         Mockito.`when`(groupRepository.findById(activeGroup.id)).thenReturn(Optional.of(activeGroup))
         Mockito.`when`(groupRepository.findById(999L)).thenReturn(Optional.empty())
-        return TokenService(tokenRepository, groupRepository)
+        return TokenService(tokenRepository, groupRepository, Mockito.mock(UserRepository::class.java))
     }
 
     @Test

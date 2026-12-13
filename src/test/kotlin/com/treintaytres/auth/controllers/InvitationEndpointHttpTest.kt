@@ -10,6 +10,7 @@ import com.treintaytres.shared.service.MailService
 import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.User
 import com.treintaytres.user.repositories.GroupRepository
+import com.treintaytres.user.repositories.UserRepository
 import java.util.Optional
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -40,6 +41,7 @@ class InvitationEndpointHttpTest {
 
     private val stored = LinkedHashMap<java.util.UUID, Token>()
     private val mail = RecordingMailService()
+    private val users = Mockito.mock(UserRepository::class.java)
 
     private val activeGroup = Group().apply {
         id = 7L
@@ -56,6 +58,9 @@ class InvitationEndpointHttpTest {
                     row.prePersist()
                     stored[row.token] = row
                 }
+                // A stubbed answer returns null for everything it does not name, and an empty
+                // repository answers an empty list.
+                "findLiveInvitationsByEmail" -> mutableListOf<Token>()
                 else -> null
             }
         }
@@ -64,7 +69,7 @@ class InvitationEndpointHttpTest {
         Mockito.`when`(groups.findById(404L)).thenReturn(Optional.empty())
 
         mvc = MockMvcBuilders
-            .standaloneSetup(InvitationController(mail, TokenService(tokens, groups)))
+            .standaloneSetup(InvitationController(mail, TokenService(tokens, groups, users)))
             .setControllerAdvice(GlobalExceptionHandler())
             .setMessageConverters(MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json().build()))
             .build()
@@ -125,6 +130,22 @@ class InvitationEndpointHttpTest {
             .andExpect(jsonPath("$.status").value(404))
 
         assertEquals(0, stored.size)
+    }
+
+    @Test
+    fun `an address that already has an account answers the contract 400 with its detail`() {
+        Mockito.`when`(users.findByEmail("taken@example.test"))
+            .thenReturn(User().apply { email = "taken@example.test" })
+
+        mvc.perform(
+            post("/invite")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"inviteeMail":"taken@example.test","groupId":${activeGroup.id}}""")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.detail").value("An account with email taken@example.test already exists"))
+
+        assertEquals(0, stored.size, "a refused invitation stores no token")
     }
 
     private fun assertEquals(expected: Any?, actual: Any?, message: String? = null) =
