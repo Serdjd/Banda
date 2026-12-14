@@ -5,6 +5,7 @@ import com.treintaytres.user.models.Person
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 
 interface PersonRepository : JpaRepository<Person, Long> {
 
@@ -51,6 +52,40 @@ interface PersonRepository : JpaRepository<Person, Long> {
         nativeQuery = true
     )
     fun getAll(): PeopleListDto
+
+    /**
+     * The members whose phone reads as [digits] once every non-digit is dropped.
+     *
+     * The phone is how a registration finds the member the administrator already created, and it
+     * is typed by hand in two different places: `600 777 321`, `600-777-321` and `600777321` are
+     * the same phone to a person and were three different phones to this query before it
+     * normalised. It answers a list, not one row, because the column has no unique constraint yet
+     * and the data already holds duplicates: the caller has to decide what a tie means instead of
+     * this query hiding it behind `findFirst`.
+     */
+    @Query(
+        value = "SELECT * FROM person p WHERE regexp_replace(p.phone, '[^0-9]', '', 'g') = :digits",
+        nativeQuery = true
+    )
+    fun findByPhoneDigits(@Param("digits") digits: String): List<Person>
+
+    /**
+     * Serialises registrations for one phone, the way the invitation is serialised by its address.
+     *
+     * Registration either links an existing member or creates one; two simultaneous registrations
+     * with a phone nobody holds yet would both find nothing and both create a member. The lock is
+     * an advisory one held until the transaction ends, so it blocks no row, no reader and no other
+     * phone — only the same number in the same instant.
+     *
+     * The wrapper is what makes this callable from Spring Data: `pg_advisory_xact_lock` returns
+     * `void`, which comes back as an unmappable column, so it is taken inside a subquery and the
+     * count is read instead — counting it has to evaluate it.
+     */
+    @Query(
+        value = "SELECT count(*) FROM (SELECT pg_advisory_xact_lock(hashtext(:digits))) AS acquired",
+        nativeQuery = true
+    )
+    fun lockMemberFor(@Param("digits") digits: String): Long
 
     @Query(
         value = """

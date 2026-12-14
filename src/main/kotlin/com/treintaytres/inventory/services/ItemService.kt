@@ -137,7 +137,7 @@ class ItemService(
             "${category.code}-${instrumentCreated.serialCode}",
             instrumentCreated.name,
             category.name,
-            instrumentCreated.status.name.lowercase(),
+            instrumentCreated.status.name,
             null,
             null
         )
@@ -164,7 +164,7 @@ class ItemService(
             "${category.code}-${saved.serialCode}",
             saved.name,
             category.name,
-            saved.status.name.lowercase(),
+            saved.status.name,
             null,
             null
         )
@@ -206,7 +206,7 @@ class ItemService(
             visibleCode(item),
             item.name,
             item.category.name,
-            item.status.name.lowercase(),
+            item.status.name,
             assignedTo,
             assignedAt,
         )
@@ -227,7 +227,7 @@ class ItemService(
             categoryId = item.category.id,
             category = item.category.name,
             statusId = item.status.id,
-            status = item.status.name.lowercase(),
+            status = item.status.name,
             locationId = item.location?.id,
             location = item.location?.name,
             brand = (item as? Instrument)?.brand,

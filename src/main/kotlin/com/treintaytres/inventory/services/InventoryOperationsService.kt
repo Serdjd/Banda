@@ -89,8 +89,16 @@ class InventoryOperationsService(
         }
         require(status.active) { "Inactive statuses cannot be assigned to inventory items" }
         require(status.name != "ASSIGNED") { "ASSIGNED status is managed by assignment operations" }
-        require(!itemAssignmentRepository.existsByItem_IdAndReturnedAtIsNull(itemId)) {
-            "Assigned inventory items cannot change status until returned"
+        // S6: the detail has to name what blocked the transition. The current status alone does
+        // not explain it (an item can be ASSIGNED without an active assignment), so the message
+        // names both statuses and the assignment that has to be returned first.
+        val activeAssignment = itemAssignmentRepository.findByItem_IdAndReturnedAtIsNull(itemId)
+        if (activeAssignment != null) {
+            throw IllegalArgumentException(
+                "Item $itemId cannot change status from ${item.status.name} to ${status.name} " +
+                    "while it has an active assignment to ${activeAssignment.person.fullName} " +
+                    "(assignment ${activeAssignment.id})"
+            )
         }
         if (item.status.id == status.id) return
         item.status = status
@@ -115,7 +123,8 @@ class InventoryOperationsService(
 
     private fun requireAvailable(item: Item) {
         require(item.status.active && item.status.name == "AVAILABLE") {
-            "Only AVAILABLE items can be assigned"
+            "Item ${item.id} cannot be assigned while its status is ${item.status.name}; " +
+                "only an AVAILABLE item can receive an assignment"
         }
     }
 
@@ -166,7 +175,7 @@ class InventoryOperationsService(
     private fun toHistoryResponse(history: ItemHistory): ItemHistoryResponse = ItemHistoryResponse(
         id = history.id,
         changedAt = history.changedAt,
-        action = history.action.name.lowercase(),
+        action = history.action.name,
         memberId = history.member?.id,
         memberName = history.memberName,
         locationId = history.location?.id,

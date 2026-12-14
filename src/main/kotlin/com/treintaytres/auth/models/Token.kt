@@ -48,7 +48,11 @@ class Token {
 
     @PrePersist
     fun prePersist() {
-        createdAt = Instant.now()
+        // Microseconds are the precision the column has, so the invitation answered to the client
+        // is the invitation that was stored. Without this the answer carries nanoseconds that
+        // PostgreSQL rounds away, and the second call for a pending address — which reads the row
+        // back — would answer a timestamp that differs from the first by that rounding.
+        createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
         expiredAt = createdAt.plus(1, ChronoUnit.DAYS)
     }
 

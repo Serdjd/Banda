@@ -41,9 +41,12 @@ class PersonService (
         val group = activeGroup(request.groupId)
         val tags = activeTags(request.tagIds)
         val playedTypes = activePlayedTypes(request.playedInstrumentTypeIds)
+        val phone = requiredPhone(request.phone)
+        requirePhoneIsFree(phone)
+
         val person = personRepository.save(Person().apply {
             fullName = requiredName(request.fullName)
-            phone = requiredPhone(request.phone)
+            this.phone = phone
             federated = request.federated
             this.group = group
             this.tags = tags.toMutableSet()
@@ -72,7 +75,11 @@ class PersonService (
             person.playedInstrumentTypes.map { it.id }.toSet()
         )
         person.fullName = requiredName(request.fullName)
-        person.phone = requiredPhone(request.phone)
+        // Only a phone that actually changes has to be free: the stored data already holds
+        // duplicates from before this rule, and those members must stay editable.
+        val phone = requiredPhone(request.phone)
+        if (phone != person.phone) requirePhoneIsFree(phone, exceptId = person.id)
+        person.phone = phone
         person.federated = request.federated
         person.group = group
         person.tags = tags.toMutableSet()
@@ -135,7 +142,7 @@ class PersonService (
 
     private fun activeGroup(groupId: Long) = groupRepository.findById(groupId).orElseThrow {
         EntityNotFoundException("Group with id $groupId not found")
-    }.also { require(it.active) { "Inactive groups cannot be selected for new people" } }
+    }.also { require(it.active) { "Person group must be active" } }
 
     private fun activeTags(ids: Set<Long>, preservedInactiveIds: Set<Long> = emptySet()): List<Tag> {
         val entries = tagRepository.findAllById(ids).toList()
@@ -159,6 +166,19 @@ class PersonService (
     private fun requiredName(fullName: String): String {
         require(fullName.isNotBlank()) { "Person name must not be blank" }
         return fullName.trim()
+    }
+
+    /**
+     * The phone is how a registration finds the member, so two members cannot share one.
+     *
+     * Compared by digits, the way registration compares it: `600 777 321` and `600777321` are the
+     * same phone to a person. A duplicate that already exists is not silently repaired here — the
+     * rows stay as they are and the administrator decides which one keeps it.
+     */
+    private fun requirePhoneIsFree(phone: String, exceptId: Long? = null) {
+        val taken = personRepository.findByPhoneDigits(phone.filter(Char::isDigit))
+            .filter { it.id != exceptId }
+        require(taken.isEmpty()) { "Person phone $phone is already used by another member" }
     }
 
     private fun requiredPhone(phone: String): String {

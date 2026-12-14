@@ -89,13 +89,13 @@ class RehearsalLocationsRouteTest {
         val id = body(created).get("id").asLong()
         entityManager.flush()
 
-        mvc.perform(get("/rehearsal-locations"))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$[0].id").value(id))
-            .andExpect(jsonPath("$[0].name").value("Sala A"))
-            .andExpect(jsonPath("$[0].point.x").value(-3.7038))
-            .andExpect(jsonPath("$[0].point.y").value(40.4168))
-            .andExpect(jsonPath("$[0].active").value(true))
+        // Selected by id, not by position: the catalog is sorted by name and this database also
+        // holds real venues, so the created one is not necessarily first.
+        val listed = listedVenues().single { it.get("id").asLong() == id }
+        assertEquals("Sala A", listed.get("name").asText())
+        assertEquals(-3.7038, listed.get("point").get("x").asDouble())
+        assertEquals(40.4168, listed.get("point").get("y").asDouble())
+        assertEquals(true, listed.get("active").asBoolean())
 
         assertEquals(1L, countVenues("Sala A"))
     }
@@ -128,7 +128,7 @@ class RehearsalLocationsRouteTest {
         create("""{"name":"Sala isNull","point":{"isNull":true}}""")
             .andExpect(status().isBadRequest)
 
-        assertEquals(0L, count("rehearsal_location"), "a rejected point stores no venue")
+        assertEquals(0L, countVenues("Sala isNull"), "a rejected point stores no venue")
     }
 
     @Test
@@ -164,7 +164,7 @@ class RehearsalLocationsRouteTest {
             .andExpect(jsonPath("$.status").value(400))
             .andExpect(jsonPath("$.detail").value("Rehearsal location name must not be blank"))
 
-        assertEquals(0L, count("rehearsal_location"), "a rejected creation stores nothing")
+        assertEquals(0L, countBlankNamedVenues(), "a rejected creation stores nothing")
     }
 
     @Test
@@ -207,10 +207,9 @@ class RehearsalLocationsRouteTest {
         )
         // The list is a picker: a retired venue stays listed and is flagged, so the leader can
         // find it again and reopen it.
-        mvc.perform(get("/rehearsal-locations"))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$[0].name").value("Sala B"))
-            .andExpect(jsonPath("$[0].active").value(false))
+        val listed = listedVenues().single { it.get("id").asLong() == id }
+        assertEquals("Sala B", listed.get("name").asText())
+        assertEquals(false, listed.get("active").asBoolean())
     }
 
     @Test
@@ -243,7 +242,7 @@ class RehearsalLocationsRouteTest {
             .andExpect(jsonPath("$.status").value(404))
             .andExpect(jsonPath("$.detail").value("Rehearsal location with id $UNKNOWN_ID not found"))
 
-        assertEquals(0L, count("rehearsal_location"), "a 404 must not create the venue it could not find")
+        assertEquals(0L, countVenues("Sala Z"), "a 404 must not create the venue it could not find")
     }
 
     @Test
@@ -264,7 +263,8 @@ class RehearsalLocationsRouteTest {
                 .content("""{"name":"Sala Músico"}""")
         ).andExpect(status().isForbidden)
 
-        assertEquals(1L, count("rehearsal_location"), "a denied write stores nothing")
+        assertEquals(0L, countVenues("Sala Músico"), "a denied write stores nothing")
+        assertEquals(1L, countVenues("Sala A"), "and does not touch what the caller could read")
     }
 
     @Test
@@ -295,6 +295,11 @@ class RehearsalLocationsRouteTest {
         post("/rehearsal-locations").contentType(MediaType.APPLICATION_JSON).content(json)
     )
 
+    private fun listedVenues(): List<JsonNode> {
+        val result = mvc.perform(get("/rehearsal-locations")).andExpect(status().isOk).andReturn()
+        return body(result).toList()
+    }
+
     private fun body(result: org.springframework.test.web.servlet.MvcResult): JsonNode =
         jacksonObjectMapper().readTree(result.response.contentAsString)
 
@@ -306,8 +311,15 @@ class RehearsalLocationsRouteTest {
         )
     }
 
-    private fun count(table: String): Long =
-        jdbc.queryForObject("SELECT count(*) FROM $table", Long::class.java)!!
+    /**
+     * No test here counts the whole table: the suite runs against a database that also holds real
+     * rehearsals and venues, so "the table is empty" is only true on a machine nobody uses. Every
+     * assertion counts what the case itself named or created.
+     */
+    private fun countBlankNamedVenues(): Long = jdbc.queryForObject(
+        "SELECT count(*) FROM rehearsal_location WHERE trim(name) = ''",
+        Long::class.java
+    )!!
 
     private fun countVenues(name: String): Long = jdbc.queryForObject(
         "SELECT count(*) FROM rehearsal_location WHERE name = ?",

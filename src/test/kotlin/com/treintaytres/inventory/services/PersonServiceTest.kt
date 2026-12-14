@@ -85,6 +85,7 @@ class PersonServiceTest {
         val people = Mockito.mock(PersonRepository::class.java)
         Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
         Mockito.`when`(people.save(person)).thenReturn(person)
+        val groups = Mockito.mock(GroupRepository::class.java)
         val tags = Mockito.mock(TagRepository::class.java)
         Mockito.`when`(tags.findAllById(setOf(4L))).thenReturn(listOf(tag))
         val playedTypes = Mockito.mock(PlayedInstrumentTypeRepository::class.java)
@@ -92,7 +93,7 @@ class PersonServiceTest {
 
         val result = PersonService(
             people,
-            Mockito.mock(GroupRepository::class.java),
+            groups,
             tags,
             playedTypes
         ).updatePerson(
@@ -110,6 +111,39 @@ class PersonServiceTest {
         assertEquals("Inactive", result.groupName)
         assertEquals(setOf(4L), person.tags.map { it.id }.toSet())
         assertEquals(setOf(7L), person.playedInstrumentTypes.map { it.id }.toSet())
+        // S3: an unchanged group is kept as it is, so a deactivated section never makes its
+        // members uneditable and is never re-validated through the repository.
+        Mockito.verify(groups, Mockito.never()).findById(Mockito.anyLong())
+    }
+
+    @Test
+    fun `person updates reject a changed inactive group but keep the stored one`() {
+        val currentGroup = Group().apply { id = 3L; name = "Winds" }
+        val inactiveGroup = Group().apply { id = 4L; name = "Old section"; active = false }
+        val person = com.treintaytres.user.models.Person().apply {
+            id = 8L
+            fullName = "Example Musician"
+            phone = "1234567890"
+            this.group = currentGroup
+        }
+        val people = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
+        val groups = Mockito.mock(GroupRepository::class.java)
+        Mockito.`when`(groups.findById(4L)).thenReturn(Optional.of(inactiveGroup))
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            PersonService(
+                people,
+                groups,
+                Mockito.mock(TagRepository::class.java),
+                Mockito.mock(PlayedInstrumentTypeRepository::class.java)
+            ).updatePerson(8L, PersonUpsertRequest("Renamed Musician", 4L, "1234567890"))
+        }
+
+        assertEquals("Person group must be active", error.message)
+        assertEquals(currentGroup, person.group)
+        assertEquals("Example Musician", person.fullName)
+        Mockito.verify(people, Mockito.never()).save(Mockito.any(com.treintaytres.user.models.Person::class.java))
     }
 
     @Test
