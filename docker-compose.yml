@@ -26,10 +26,31 @@ services:
       db:
         condition: service_healthy
     environment:
-      # Overrides the datasource in application.yml so the app talks to the db service.
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-banda}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-banda}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-banda}
+      # Everything the application reads from the environment. The operator provides
+      # these from the shell or a local, untracked .env file; this file commits none
+      # of them.
+      #   SPRING_SECURITY_JWT_SECRET_KEY   REQUIRED to start. No default anywhere: the
+      #                                    application validates the key when it starts
+      #                                    and exits naming spring.security.jwt.secret-key
+      #                                    if it is blank, not Base64, or shorter than
+      #                                    32 bytes. A `:?` here would also block
+      #                                    `docker-compose build` and `ps`.
+      #   SPRING_DATASOURCE_URL            defaults below to the compose db service
+      #   SPRING_DATASOURCE_USERNAME       defaults below to the throwaway local user
+      #   SPRING_DATASOURCE_PASSWORD       defaults below to the throwaway local password
+      #   SPRING_MAIL_USERNAME             optional; empty default (no SMTP auth)
+      #   SPRING_MAIL_PASSWORD             optional; empty default (no SMTP auth)
+      # `./gradlew test` on the host needs the same six variables: the integration
+      # tests boot the real application context.
+      # The datasource defaults are the throwaway banda/banda/banda Postgres declared
+      # above (they only live inside the compose network). If you change POSTGRES_*,
+      # set SPRING_DATASOURCE_URL/USERNAME/PASSWORD to match.
+      SPRING_SECURITY_JWT_SECRET_KEY: ${SPRING_SECURITY_JWT_SECRET_KEY}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://db:5432/banda}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-banda}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-banda}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
       # Member photos live on the named volume below.
       APP_STORAGE_IMAGES_ROOT: /app/data/images
       # Invitation emails link to the web app; override when the web runs elsewhere.

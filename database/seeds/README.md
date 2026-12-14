@@ -42,8 +42,14 @@ cat > /tmp/Seed.java <<'JAVA'
 import java.nio.file.*; import java.sql.*;
 public class Seed {
   public static void main(String[] a) throws Exception {
-    String url = "jdbc:postgresql://192.168.0.253:5432/db?user=root&password=admin&connectTimeout=8";
-    try (Connection c = DriverManager.getConnection(url); Statement s = c.createStatement()) {
+    // Connection details come from the environment: export DB_URL, DB_USER and DB_PASSWORD
+    // (the same values the application reads through SPRING_DATASOURCE_*).
+    String url = System.getenv("DB_URL");
+    var props = new java.util.Properties();
+    props.setProperty("user", System.getenv("DB_USER"));
+    props.setProperty("password", System.getenv("DB_PASSWORD"));
+    props.setProperty("connectTimeout", "8");
+    try (Connection c = DriverManager.getConnection(url, props); Statement s = c.createStatement()) {
       s.execute(Files.readString(Path.of(a[0])));
       System.out.println("SEED_APPLIED");
     }
@@ -54,4 +60,5 @@ JAVA
 java -cp "$CP" /tmp/Seed.java database/seeds/001_inventory_sample_data.sql
 ```
 
-Keep connection details in sync with `src/main/resources/application.yml`.
+Keep connection details in sync with `src/main/resources/application.yml`, which reads them
+from the environment. No credential is written in this document.

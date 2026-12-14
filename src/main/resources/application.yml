@@ -1,12 +1,14 @@
 spring:
   security:
     jwt:
-      secret-key: "a6e4baa6c8b6f8627dc5f6617d3fbc853f7850649a6914be82e83bbcc82323d439ea686387daa1cb37833c0d69f33e16fe3f5075f2aae1fb32250c5fab26ff05"
+      # No default on purpose: signing tokens with a committed or absent secret is
+      # never acceptable, so the application refuses to start without it.
+      secret-key: ${SPRING_SECURITY_JWT_SECRET_KEY}
       expiration-time: 3600000
   datasource:
-    url: jdbc:postgresql://192.168.0.253:5432/db
-    username: root
-    password: admin
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
   flyway:
     enabled: true
@@ -30,8 +32,10 @@ spring:
     from: noreply@sergdm.rocks
     host: smtp-relay.brevo.com
     port: 587
-    username: 7e602e001@smtp-brevo.com
-    password: dOpP841QTatHwq9V
+    # Mail is not needed to start, and an empty value is not a credential, so both
+    # carry an empty default.
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
     properties:
       smtp:
         auth: true
