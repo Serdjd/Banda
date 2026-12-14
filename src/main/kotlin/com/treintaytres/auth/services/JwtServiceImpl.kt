@@ -20,6 +20,12 @@ class JwtServiceImpl(
     private val jwtExpiration: Long
 ) : JwtService  {
 
+    /**
+     * Built once, here, so a blank or too short key fails when the service is created and
+     * not on the first request that needs a token.
+     */
+    private val signInKey: SecretKey = buildSigningKey(secretKey)
+
     override fun extractUserName(token: String): String? {
         return extractClaim(token, Claims::getSubject)
     }
@@ -67,8 +73,28 @@ class JwtServiceImpl(
         .parseSignedClaims(token)
         .payload
 
-    override fun getSignInKey(): SecretKey {
-        val key = Decoders.BASE64.decode(secretKey)
-        return Keys.hmacShaKeyFor(key)
+    override fun getSignInKey(): SecretKey = signInKey
+
+    companion object {
+        /** HS256 signs with 256 bits, so anything shorter cannot be a signing key. */
+        private const val MIN_KEY_BYTES = 32
+
+        private fun buildSigningKey(secretKey: String): SecretKey {
+            val bytes = try {
+                Decoders.BASE64.decode(secretKey)
+            } catch (failure: Exception) {
+                throw IllegalArgumentException(
+                    "spring.security.jwt.secret-key is not valid Base64; generate one with " +
+                        "`openssl rand -base64 48`",
+                    failure
+                )
+            }
+            require(bytes.size >= MIN_KEY_BYTES) {
+                "spring.security.jwt.secret-key must decode to at least $MIN_KEY_BYTES bytes " +
+                    "(${MIN_KEY_BYTES * 8} bits) for HS256, but decodes to ${bytes.size} bytes; " +
+                    "generate one with `openssl rand -base64 48`"
+            }
+            return Keys.hmacShaKeyFor(bytes)
+        }
     }
 }
