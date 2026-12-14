@@ -3859,6 +3859,10 @@ components:
         tokenExpiresIn:
           type: integer
           format: int64
+          description: "Milliseconds until `token` expires (not seconds). A one-hour\
+            \ token answers `3600000`, and the token's own `exp - iat` is 3600 seconds."
+          example: 3600000
+          minimum: 0
         refreshToken:
           type: string
       required:
