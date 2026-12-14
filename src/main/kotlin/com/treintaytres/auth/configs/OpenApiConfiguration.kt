@@ -25,8 +25,8 @@ import java.time.LocalTime
 
 /**
  * Describes the API as clients need to consume it: a bearer access token on every
- * operation except the authentication endpoints, which opt out per operation with
- * `@SecurityRequirements`.
+ * operation except the authentication endpoints and the public played-instrument-type
+ * read, which opt out per operation with `@SecurityRequirements`.
  */
 @Configuration
 class OpenApiConfiguration {
@@ -55,7 +55,8 @@ class OpenApiConfiguration {
                     """
                     JSON API for the band inventory, people, groups and rehearsals.
 
-                    Every operation except `/auth/**` requires `Authorization: Bearer <token>`.
+                    Every operation except `/auth/**` and `GET /played-instrument-types`
+                    requires `Authorization: Bearer <token>`.
                     Failures answer `application/problem+json` with a stable `detail` field:
                     401 when the token is missing or invalid, 403 when it is valid but the role
                     is insufficient, 400 for an invalid request, 404 for an unknown resource.

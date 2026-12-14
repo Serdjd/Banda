@@ -4,7 +4,8 @@ info:
   description: |-
     JSON API for the band inventory, people, groups and rehearsals.
 
-    Every operation except `/auth/**` requires `Authorization: Bearer <token>`.
+    Every operation except `/auth/**` and `GET /played-instrument-types` requires
+    `Authorization: Bearer <token>`.
     Failures answer `application/problem+json` with a stable `detail` field:
     401 when the token is missing or invalid, 403 when it is valid but the role
     is insufficient, 400 for an invalid request, 404 for an unknown resource.
@@ -1952,31 +1953,7 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CatalogEntryResponse"
-        "400":
-          description: The request body or a parameter is invalid
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "401":
-          description: The access token is missing or invalid
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "403":
-          description: The token is valid but the role is not allowed to perform this
-            operation
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "404":
-          description: The requested resource does not exist
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
+      security: []
     post:
       tags:
       - catalog-controller

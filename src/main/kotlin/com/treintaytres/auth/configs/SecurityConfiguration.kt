@@ -4,6 +4,7 @@ import com.treintaytres.auth.exceptions.ApiAccessDeniedHandler
 import com.treintaytres.auth.exceptions.ApiAuthenticationEntryPoint
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
 import org.springframework.security.authentication.AuthenticationProvider
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -27,6 +28,11 @@ class SecurityConfiguration(
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain = http.csrf { it.disable() }
         .authorizeHttpRequests { auth ->
                 auth.requestMatchers("/auth/**")
+                    .permitAll()
+                    // The registration page reads the played instrument types before the visitor
+                    // has a session, so that one read is public; the service answers active
+                    // entries only, and every other path and method keeps its own rule.
+                    .requestMatchers(HttpMethod.GET, "/played-instrument-types")
                     .permitAll()
                     // The generated API description is public: it documents the contract and
                     // carries no data of its own.

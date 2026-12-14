@@ -3,6 +3,7 @@ package com.treintaytres.inventory.controllers
 import com.treintaytres.inventory.dtos.CatalogEntryRequest
 import com.treintaytres.inventory.dtos.CatalogEntryResponse
 import com.treintaytres.inventory.services.CatalogManagementService
+import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -74,6 +75,11 @@ class CatalogController(private val catalogService: CatalogManagementService) {
     @PreAuthorize("hasRole('ADMIN')")
     fun deactivateTag(@PathVariable id: Long): CatalogEntryResponse = catalogService.deactivateTag(id)
 
+    /**
+     * Public on purpose: the registration page picks the played instrument types before the
+     * visitor has an account. Only active entries are listed, the same list a member sees.
+     */
+    @SecurityRequirements
     @GetMapping("/played-instrument-types")
     fun playedInstrumentTypes(): List<CatalogEntryResponse> = catalogService.listPlayedInstrumentTypes()
 
