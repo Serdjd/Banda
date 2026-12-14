@@ -20,9 +20,9 @@ import java.util.UUID
  * Three properties are deliberate and none of them is negotiable at the call site:
  *
  * 1. **The root is configuration.** The path comes from `spring.app.storage.images-root`, which a
- *    deployment points at the volume it mounts. No absolute path is baked in, because the
- *    repository carries no Dockerfile and no compose file in which to declare the volume:
- *    the configurability is the whole repository-side requirement.
+ *    deployment points at the volume it mounts. No absolute path is baked in: the compose file
+ *    mounts the `images` volume and passes its path through APP_STORAGE_IMAGES_ROOT, and any
+ *    other deployment does the same with the volume it provides.
  * 2. **The name is generated.** No method here accepts a client-provided file name, so a
  *    `../` in an upload cannot reach the filesystem by construction rather than by being
  *    sanitised. Every stored name is a fresh UUID plus an extension taken from the sniffed

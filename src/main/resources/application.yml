@@ -46,9 +46,9 @@ spring:
     web:
       base: "http://localhost:3000"
       registry: "/es/registry?token="
-    # Where member photos live. Deliberately configuration and not a constant: this repository
-    # carries no Dockerfile and no compose file, so the volume a deployment mounts here cannot
-    # be declared in the repository. The path is relative by default, so a deployment points it
-    # at the mounted volume through APP_STORAGE_IMAGES_ROOT; nothing is ever absolute in code.
+    # Where member photos live. Deliberately configuration and not a constant: the compose file
+    # mounts its named volume at /app/data/images and passes that path through
+    # APP_STORAGE_IMAGES_ROOT, and any other deployment points it at its own mounted volume. The
+    # path is relative by default; nothing is ever absolute in code.
     storage:
       images-root: ${APP_STORAGE_IMAGES_ROOT:./data/images}

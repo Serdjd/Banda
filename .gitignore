@@ -46,3 +46,6 @@ out/
 /data/
 /.codegraph/.gitignore
 /.codegraph/.gitignore
+
+### Local Gradle distribution mirror (see Dockerfile) ###
+/gradle/dist/*.zip

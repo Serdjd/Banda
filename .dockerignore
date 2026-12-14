@@ -1,0 +1,17 @@
+# Keep the build context to what the Dockerfile actually copies.
+.git
+.gitattributes
+.gradle
+.kotlin
+.idea
+.atl
+.agents
+.opencode
+.codegraph
+build
+data
+odd
+docs
+database
+*.md
+HELP.md

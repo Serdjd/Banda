@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-banda}
+      POSTGRES_USER: ${POSTGRES_USER:-banda}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-banda}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # Loopback only: the API reaches the database over the compose network, so
+      # this mapping exists just for a psql from the host, not for the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-banda} -d ${POSTGRES_DB:-banda}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Overrides the datasource in application.yml so the app talks to the db service.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-banda}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-banda}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-banda}
+      # Member photos live on the named volume below.
+      APP_STORAGE_IMAGES_ROOT: /app/data/images
+      # Invitation emails link to the web app; override when the web runs elsewhere.
+      SPRING_APP_WEB_BASE: ${WEB_BASE:-http://localhost:3030}
+    volumes:
+      - images:/app/data/images
+    ports:
+      - "${API_PORT:-8080}:8080"
+    healthcheck:
+      # /v3/api-docs is public and only answers once Flyway and JPA validation
+      # succeeded, so it doubles as a readiness probe.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/v3/api-docs"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  images:
