@@ -31,9 +31,9 @@ Checks: `colima delete --force`, `brew uninstall colima docker docker-compose`, 
 
 ## Tasks
 - T1 — S1 — inline — checkout `master` and fast-forward to `origin/master`. Risk: none. Done: `master` at `5578210`, equal to `origin/master`.
-- T2 — S2, S3 — inline — `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `src/main/resources/application.yml` (comment only), `src/main/kotlin/com/treintaytres/shared/service/ImageStorageService.kt` (comment only), `.gitignore` + `gradle/dist/.gitkeep` for the optional local Gradle mirror. Risk: item 5 (new container packaging is a delivery path the project did not have).
-- T3 — S4 — inline — image built (`banda-api:latest`, 21 steps), stack up, probes run; independent `gentle-ai-verify` returned PASS on S1–S4. Risk: item 5.
-- T4 — S5 — inline — commit on `master` and push. Risk: item 5 (publishing the new delivery files).
+- T2 — S2, S3 — inline — commit `6f69a60`; `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `src/main/resources/application.yml` (comment only), `src/main/kotlin/com/treintaytres/shared/service/ImageStorageService.kt` (comment only), `.gitignore` + `gradle/dist/.gitkeep` for the optional local Gradle mirror. Risk: item 5 (new container packaging is a delivery path the project did not have).
+- T3 — S4 — inline — commit `6f69a60`; image built (`banda-api:latest`, 21 steps), stack up, probes run; independent `gentle-ai-verify` returned PASS on S1–S4. Risk: item 5.
+- T4 — S5 — inline — commit `6f69a60` on `master`, pushed to `origin/master` (`5578210..6f69a60`). Risk: item 5 (publishing the new delivery files).
 - T5 — S6 — inline — uninstall Colima, Docker CLI and compose, delete the Colima VM and the test volumes. Risk: item 5 (removing installed tooling and local container state).
 
 ## Log
