@@ -5,27 +5,59 @@
 # (this Portainer edition has no stack webhook for a stack created in the web
 # editor). There is no `build:` section on purpose: Portainer only pulls.
 #
+# The stack runs its own PostgreSQL next to the API: `banda-db`
+# (postgres:17-alpine) stores the database on the `db-data` volume, creates the
+# `banda` database and user on first start, and publishes no host port (only the
+# API reaches it over the stack network). The database is created empty by the
+# stack; Flyway builds the schema on the API's first start.
+#
+# Two named volumes hold durable state: `db-data` (the database) and `images`
+# (member photos). Back them up together.
+#
 # Every credential and every deployment-specific address comes from the stack
 # environment set in Portainer, never from this file.
 #
 # REQUIRED BEFORE THE FIRST DEPLOY: SPRING_SECURITY_JWT_SECRET_KEY (Base64, at
-# least 32 decoded bytes; generate one with `openssl rand -base64 48`). The
-# application refuses to start without a signable key and exits naming
-# spring.security.jwt.secret-key, so the first deploy fails until Portainer has
-# it. It carries no default here on purpose.
+# least 32 decoded bytes; generate one with `openssl rand -base64 48`), and
+# POSTGRES_PASSWORD (no default here; the database requires it and the API reuses
+# it as SPRING_DATASOURCE_PASSWORD). The application refuses to start without a
+# signable key and exits naming spring.security.jwt.secret-key, so the first
+# deploy fails until Portainer has it.
 services:
+  db:
+    image: postgres:17-alpine
+    container_name: banda-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-banda}
+      POSTGRES_USER: ${POSTGRES_USER:-banda}
+      # No default on purpose: set it in the stack environment.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-banda} -d ${POSTGRES_DB:-banda}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   api:
     image: ${API_IMAGE:-docker.io/serdjd/banda-api:latest}
     container_name: banda-api
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "${API_PORT:-8080}:8080"
     environment:
       # Credentials and addresses: set them in the Portainer stack environment.
       SPRING_SECURITY_JWT_SECRET_KEY: ${SPRING_SECURITY_JWT_SECRET_KEY}
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      # Defaults to the stack's own db service; override only for an external DB.
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://db:5432/banda}
+      # Same credentials as the db service, so the operator keeps one pair.
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-banda}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       # Optional: empty means no SMTP authentication.
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
@@ -47,4 +79,5 @@ services:
       start_period: 40s
 
 volumes:
+  db-data:
   images:

@@ -10,8 +10,11 @@ Portainer:
 
 Local development keeps using `docker-compose.yml` (`docker-compose up --build`),
 which builds from source and also starts Postgres. Portainer uses
-`deploy/portainer-stack.yml`, which only pulls the published image and talks to
-a database given by `SPRING_DATASOURCE_URL`.
+`deploy/portainer-stack.yml`, which only pulls the published image and runs its
+own PostgreSQL (`banda-db`) in the same stack. That database is created empty by
+the stack: Flyway applies the 8 migrations on the API's first start, and existing
+data is not migrated. The database has no published port; only the API reaches
+it over the stack network.
 
 ## 1. Docker Hub
 
@@ -34,9 +37,7 @@ Secrets (GitHub -> Settings -> Secrets and variables -> Actions):
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | Publish image | Docker Hub credentials. |
 | `PORTAINER_API_TOKEN` | Deploy to Portainer | Portainer API token (My account -> Access tokens) allowed to update the stack. |
 | `SPRING_SECURITY_JWT_SECRET_KEY` | Deploy to Portainer | Token signing key: Base64, at least 32 decoded bytes. Generate with `openssl rand -base64 48`. **Required before the first deploy** — see the warning below. |
-| `SPRING_DATASOURCE_URL` | Deploy to Portainer | JDBC URL of the Postgres the stack uses. |
-| `SPRING_DATASOURCE_USERNAME` | Deploy to Portainer | Database user. |
-| `SPRING_DATASOURCE_PASSWORD` | Deploy to Portainer | Database password. |
+| `POSTGRES_PASSWORD` | Deploy to Portainer | Password of the stack's own Postgres (`POSTGRES_PASSWORD` for `banda-db`, reused by the API as `SPRING_DATASOURCE_PASSWORD`). Required. |
 | `SPRING_MAIL_USERNAME` | Deploy to Portainer | Optional SMTP user; unset or empty means no mail authentication. |
 | `SPRING_MAIL_PASSWORD` | Deploy to Portainer | Optional SMTP password. |
 
@@ -56,6 +57,9 @@ Variables:
 | `API_PUBLIC_URL` | `http://127.0.0.1:8080` | URL the deploy workflow polls for readiness. On a runner that is not the Portainer host, set it to the host's published address (`http://<portainer-host>:8080`) or to the Tunnel hostname. |
 | `WEB_BASE` | none (set it) | Public URL of the web app, sent as `SPRING_APP_WEB_BASE`. Invitation emails link to it, so it must be the real public web URL (for example `https://<web-hostname>`) and not `localhost`; the stack falls back to `http://localhost:3030` when it is empty. |
 | `DEPLOY_RUNS_ON` | `self-hosted` | Runner label for the deploy job. Set it to `banda-deploy` (a label unique to the backend's runner) so the backend does not land on the web's runner, or to `ubuntu-latest` if Portainer is reachable from GitHub. |
+| `POSTGRES_DB` | `banda` | Database created by the stack's Postgres. Optional; unset means the stack default. |
+| `POSTGRES_USER` | `banda` | Database user created by the stack's Postgres, also used by the API as `SPRING_DATASOURCE_USERNAME`. Optional; unset means the stack default. |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://db:5432/banda` | Optional override for the JDBC URL; by default the API reaches the stack's own `db` service. |
 
 The backend image takes **no build args**: everything it needs is read from the
 environment at startup, so a changed address or credential is a deploy
@@ -82,11 +86,17 @@ That is why the workflow uses the API token route instead of a webhook URL.
 The API call returns as soon as Portainer accepts the update and deploys in the
 background, which is why the workflow then polls the API until it answers `200`.
 
-What the stack publishes:
+What the stack runs and publishes:
 
 - `banda-api` publishes **8080** on the server. The web container reaches the
   backend through `http://host.docker.internal:8080`, so that port must stay
   published even when the browser never calls it directly.
+- `banda-db` runs `postgres:17-alpine` and **publishes no host port**: the API
+  reaches it at `db:5432` on the stack network. The stack creates the database
+  empty and Flyway applies the 8 migrations on the first start; existing data is
+  not migrated.
+- `db-data` (the database) and `images` (member photos) are the two named
+  volumes to **back up together**.
 - The backend stack has **no Cloudflare Tunnel of its own**: Cloudflare publishes
   the web (`https://inventario.sergdm.es`), and the web talks to the backend
   inside the Docker host.
@@ -97,9 +107,10 @@ variables above:
 | Name | Required | Meaning |
 | --- | --- | --- |
 | `SPRING_SECURITY_JWT_SECRET_KEY` | **before the first deploy** | Token signing key: Base64, at least 32 decoded bytes. Generate with `openssl rand -base64 48`. The application refuses to start without a signable key and exits naming `spring.security.jwt.secret-key`, so the first deploy fails until this is set. |
-| `SPRING_DATASOURCE_URL` | yes | JDBC URL of the Postgres the stack uses. |
-| `SPRING_DATASOURCE_USERNAME` | yes | Database user. |
-| `SPRING_DATASOURCE_PASSWORD` | yes | Database password. |
+| `POSTGRES_PASSWORD` | yes | Password of the stack's Postgres; the API reuses it as `SPRING_DATASOURCE_PASSWORD`. |
+| `POSTGRES_DB` | no | Database name (stack default `banda`). |
+| `POSTGRES_USER` | no | Database user (stack default `banda`), also used by the API as `SPRING_DATASOURCE_USERNAME`. |
+| `SPRING_DATASOURCE_URL` | no | JDBC URL override; empty means the stack default `jdbc:postgresql://db:5432/banda`. |
 | `SPRING_MAIL_USERNAME` | no | SMTP user; empty means no mail authentication. |
 | `SPRING_MAIL_PASSWORD` | no | SMTP password. |
 | `WEB_BASE` | no | Public URL of the web app; the stack passes it to the app as `SPRING_APP_WEB_BASE`, which invitation emails link to. |
@@ -128,8 +139,12 @@ tests boot the real application context.
 `deploy/portainer-stack.yml` follows the same rule for the other direction:
 **the backend stack must hold no credential in Git.** Its environment values
 live in the stack environment (fed from the GitHub secrets), and the file only
-carries the port, the image tag, the images root path and `WEB_BASE` (defaulting
-to `http://localhost:3030`, the local web address) as defaults.
+carries non-secret defaults: the port, the image tag, the images root path,
+`WEB_BASE` (`http://localhost:3030`, the local web address), `POSTGRES_DB` and
+`POSTGRES_USER` (`banda`) and `SPRING_DATASOURCE_URL`
+(`jdbc:postgresql://db:5432/banda`). If you change `POSTGRES_DB` or
+`POSTGRES_USER`, set `SPRING_DATASOURCE_URL` too: it names the database, not the
+user, so changing only `POSTGRES_DB` leaves the API pointing at `/banda`.
 
 ## 5. The deploy runner
 

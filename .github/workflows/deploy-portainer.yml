@@ -48,9 +48,14 @@ jobs:
       # the version in Portainer is overwritten by this workflow, so they live
       # here (as secrets or repository variables), never in the stack file.
       SPRING_SECURITY_JWT_SECRET_KEY: ${{ secrets.SPRING_SECURITY_JWT_SECRET_KEY }}
-      SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
-      SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
-      SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
+      # Credentials of the stack's own db service; the API derives its datasource
+      # username and password from these two, so there is only one pair.
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      # Optional overrides: the stack defaults POSTGRES_DB/POSTGRES_USER to banda
+      # and SPRING_DATASOURCE_URL to jdbc:postgresql://db:5432/banda.
+      POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+      POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+      SPRING_DATASOURCE_URL: ${{ vars.SPRING_DATASOURCE_URL }}
       # Optional: empty means no SMTP authentication.
       SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
       SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
@@ -75,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           for name in PORTAINER_URL PORTAINER_API_TOKEN SPRING_SECURITY_JWT_SECRET_KEY \
-            SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD; do
+            POSTGRES_PASSWORD; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required value $name."
               exit 1
@@ -98,9 +103,16 @@ jobs:
           # interpolates it. Optional values are sent only when set.
           env_json=""
           add_env SPRING_SECURITY_JWT_SECRET_KEY "$SPRING_SECURITY_JWT_SECRET_KEY"
-          add_env SPRING_DATASOURCE_URL "$SPRING_DATASOURCE_URL"
-          add_env SPRING_DATASOURCE_USERNAME "$SPRING_DATASOURCE_USERNAME"
-          add_env SPRING_DATASOURCE_PASSWORD "$SPRING_DATASOURCE_PASSWORD"
+          add_env POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
+          if [ -n "${POSTGRES_DB:-}" ]; then
+            add_env POSTGRES_DB "$POSTGRES_DB"
+          fi
+          if [ -n "${POSTGRES_USER:-}" ]; then
+            add_env POSTGRES_USER "$POSTGRES_USER"
+          fi
+          if [ -n "${SPRING_DATASOURCE_URL:-}" ]; then
+            add_env SPRING_DATASOURCE_URL "$SPRING_DATASOURCE_URL"
+          fi
           if [ -n "${SPRING_MAIL_USERNAME:-}" ]; then
             add_env SPRING_MAIL_USERNAME "$SPRING_MAIL_USERNAME"
           fi
