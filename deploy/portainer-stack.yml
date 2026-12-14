@@ -1,0 +1,49 @@
+# Stack definition for Portainer (Stacks -> Add stack -> Web editor).
+#
+# The image is built and pushed by .github/workflows/docker-publish.yml and
+# redeployed by .github/workflows/deploy-portainer.yml through this stack's
+# webhook. There is no `build:` section on purpose: Portainer only pulls.
+#
+# Every credential and every deployment-specific address comes from the stack
+# environment set in Portainer, never from this file.
+#
+# REQUIRED BEFORE THE FIRST DEPLOY: SPRING_SECURITY_JWT_SECRET_KEY (Base64, at
+# least 32 decoded bytes; generate one with `openssl rand -base64 48`). The
+# application refuses to start without a signable key and exits naming
+# spring.security.jwt.secret-key, so the first deploy fails until Portainer has
+# it. It carries no default here on purpose.
+services:
+  api:
+    image: ${API_IMAGE:-docker.io/serdjd/banda-api:latest}
+    container_name: banda-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      # Credentials and addresses: set them in the Portainer stack environment.
+      SPRING_SECURITY_JWT_SECRET_KEY: ${SPRING_SECURITY_JWT_SECRET_KEY}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      # Optional: empty means no SMTP authentication.
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      # Invitation emails link to the web app; set WEB_BASE to its public URL
+      # (the local default matches docker-compose.yml, and a relative link in an
+      # email would be broken anyway).
+      SPRING_APP_WEB_BASE: ${WEB_BASE:-http://localhost:3030}
+      # Member photos live on the named volume below.
+      APP_STORAGE_IMAGES_ROOT: /app/data/images
+    volumes:
+      - images:/app/data/images
+    healthcheck:
+      # /v3/api-docs is public and only answers once Flyway and JPA validation
+      # succeeded, so it doubles as a readiness probe.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/v3/api-docs"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+volumes:
+  images:
