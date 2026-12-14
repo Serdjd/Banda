@@ -1,8 +1,9 @@
 # Stack definition for Portainer (Stacks -> Add stack -> Web editor).
 #
 # The image is built and pushed by .github/workflows/docker-publish.yml and
-# redeployed by .github/workflows/deploy-portainer.yml through this stack's
-# webhook. There is no `build:` section on purpose: Portainer only pulls.
+# redeployed by .github/workflows/deploy-portainer.yml through the Portainer API
+# (this Portainer edition has no stack webhook for a stack created in the web
+# editor). There is no `build:` section on purpose: Portainer only pulls.
 #
 # Every credential and every deployment-specific address comes from the stack
 # environment set in Portainer, never from this file.

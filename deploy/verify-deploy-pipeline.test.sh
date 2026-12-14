@@ -21,11 +21,18 @@ grep -q 'id: build' .github/workflows/docker-publish.yml || { echo 'FAIL S1 step
 # --- S2: deploy-portainer.yml -----------------------------------------------
 ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/deploy-portainer.yml
 for s in 'workflow_run:' 'workflows: [Publish image]' 'types: [completed]' 'branches: [master]' \
-  "vars.DEPLOY_RUNS_ON || 'self-hosted'" 'environment: production' 'PORTAINER_WEBHOOK_URL' \
+  "vars.DEPLOY_RUNS_ON || 'self-hosted'" 'environment: production' 'PORTAINER_API_TOKEN' \
+  'X-API-Key' '-X PUT' 'api/stacks/' 'endpointId=' 'actions/checkout' \
+  'repullImageAndRedeploy' 'prune":false' 'head -c 600' \
+  'vars.WEB_BASE' 'vars.API_IMAGE' 'vars.API_PORT' \
   "API_PUBLIC_URL || 'http://127.0.0.1:8080'" 'CONTAINER_NAME: banda-api' \
   'seq 1 30' 'sleep 10' '/v3/api-docs' 'if: always()'; do
   check .github/workflows/deploy-portainer.yml "$s"
 done
+# The webhook route cannot work: Portainer CE 2.45 has no webhook for a stack
+# that was not deployed from Git.
+grep -q 'PORTAINER_WEBHOOK_URL' .github/workflows/deploy-portainer.yml \
+  && { echo 'FAIL S2 webhook route still present'; fail=1; }
 
 # --- S3: deploy/portainer-stack.yml -----------------------------------------
 t=$(mktemp)
@@ -40,17 +47,35 @@ done
 grep -qE '^[[:space:]]*build:' deploy/portainer-stack.yml && { echo 'FAIL S3 build present'; fail=1; }
 
 # --- S4: docs/deployment.md --------------------------------------------------
-for s in DOCKERHUB_USERNAME DOCKERHUB_TOKEN PORTAINER_WEBHOOK_URL DOCKERHUB_REPOSITORY \
-  DEPLOY_RUNS_ON API_PUBLIC_URL SPRING_SECURITY_JWT_SECRET_KEY 'openssl rand -base64 48' \
-  'banda-deploy' '.env'; do
+for s in DOCKERHUB_USERNAME DOCKERHUB_TOKEN PORTAINER_API_TOKEN DOCKERHUB_REPOSITORY \
+  DEPLOY_RUNS_ON API_PUBLIC_URL PORTAINER_URL PORTAINER_STACK_ID PORTAINER_ENDPOINT_ID \
+  PORTAINER_TLS_INSECURE WEB_BASE SPRING_SECURITY_JWT_SECRET_KEY SPRING_DATASOURCE_URL \
+  SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD SPRING_MAIL_USERNAME \
+  SPRING_MAIL_PASSWORD 'openssl rand -base64 48' \
+  'banda-deploy' '.env' 'host.docker.internal:8080' 'API' 'Stacks'; do
   check docs/deployment.md "$s"
 done
+grep -q 'PORTAINER_WEBHOOK_URL' docs/deployment.md \
+  && { echo 'FAIL S4 webhook route still documented'; fail=1; }
 
 # --- no credential literal and no private address in any of them -------------
 FILES=".github/workflows/docker-publish.yml .github/workflows/deploy-portainer.yml deploy/portainer-stack.yml docs/deployment.md"
 git grep --no-index -qE '(password|passwd|token|api[_-]?key)[^$A-Za-z0-9_:]*[:=][[:space:]]*[A-Za-z0-9+/=_-]{6,}' -- $FILES \
   && { echo 'FAIL credential literal'; fail=1; }
 git grep --no-index -qE '192\.168\.' -- $FILES && { echo 'FAIL private address'; fail=1; }
+
+
+# --- S2: the PUT env array names every variable the stack file interpolates ----
+ruby -ryaml -rset -e '
+  stack = Set.new(File.read("deploy/portainer-stack.yml").scan(/\$\{([A-Z0-9_]+)/).flatten)
+  step  = YAML.load_file(".github/workflows/deploy-portainer.yml")["jobs"]["deploy"]["steps"]
+            .find { |s| s["name"] == "Update the Portainer stack" }["run"]
+  sent  = Set.new(step.scan(/add_env\s+([A-Z0-9_]+)/).flatten)
+  missing = (stack - sent).to_a
+  abort "FAIL S2 stack interpolates but payload omits: #{missing.join(", ")}" unless missing.empty?
+  extra = (sent - stack).to_a
+  abort "FAIL S2 payload sends unknown env: #{extra.join(", ")}" unless extra.empty?
+' || fail=1
 
 [ "$fail" -eq 0 ] && echo "deploy pipeline checks OK"
 exit "$fail"
