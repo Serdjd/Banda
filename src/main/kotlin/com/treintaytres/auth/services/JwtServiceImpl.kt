@@ -76,23 +76,28 @@ class JwtServiceImpl(
     override fun getSignInKey(): SecretKey = signInKey
 
     companion object {
-        /** HS256 signs with 256 bits, so anything shorter cannot be a signing key. */
-        private const val MIN_KEY_BYTES = 32
+        /**
+         * The service signs with `Jwts.SIG.HS512`, which needs a 512-bit key: anything shorter
+         * would start the application and only fail later, on the first token, with a
+         * `WeakKeyException`.
+         */
+        private const val MIN_KEY_BYTES = 64
 
         private fun buildSigningKey(secretKey: String): SecretKey {
             val bytes = try {
                 Decoders.BASE64.decode(secretKey)
             } catch (failure: Exception) {
                 throw IllegalArgumentException(
-                    "spring.security.jwt.secret-key is not valid Base64; generate one with " +
-                        "`openssl rand -base64 48`",
+                    "spring.security.jwt.secret-key is not valid Base64; HS512 needs at least " +
+                        "$MIN_KEY_BYTES decoded bytes (${MIN_KEY_BYTES * 8} bits), so generate one " +
+                        "with `openssl rand -base64 64`",
                     failure
                 )
             }
             require(bytes.size >= MIN_KEY_BYTES) {
                 "spring.security.jwt.secret-key must decode to at least $MIN_KEY_BYTES bytes " +
-                    "(${MIN_KEY_BYTES * 8} bits) for HS256, but decodes to ${bytes.size} bytes; " +
-                    "generate one with `openssl rand -base64 48`"
+                    "(${MIN_KEY_BYTES * 8} bits) for HS512, but decodes to ${bytes.size} bytes; " +
+                    "generate one with `openssl rand -base64 64`"
             }
             return Keys.hmacShaKeyFor(bytes)
         }

@@ -3812,6 +3812,8 @@ components:
         email:
           type: string
         password:
+          minLength: 8
+          maxLength: 72
           type: string
         username:
           type: string
@@ -3874,6 +3876,8 @@ components:
         email:
           type: string
         password:
+          minLength: 8
+          maxLength: 72
           type: string
       required:
       - email

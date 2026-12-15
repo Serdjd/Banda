@@ -11,6 +11,7 @@ import org.springframework.http.ProblemDetail
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.AccountStatusException
 import org.springframework.security.authentication.BadCredentialsException
+import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
@@ -85,6 +86,20 @@ class GlobalExceptionHandler {
             is HttpMediaTypeNotSupportedException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, e.message)
                 errorDetail.setProperty("description", "The content type is not supported")
+            }
+            // Bean validation on a @Valid request body raises this. Without its own branch the
+            // catch-all answered 500 for a rejected field, so an out-of-range password was
+            // reported as a server fault instead of a bad request. The detail names the field and
+            // the constraint so the client can fix the request.
+            is MethodArgumentNotValidException -> {
+                val violation = e.bindingResult.fieldErrors.firstOrNull()
+                val detail = if (violation != null) {
+                    "Field '${violation.field}' ${violation.defaultMessage ?: "is not valid"}"
+                } else {
+                    "The request body is not valid"
+                }
+                errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
+                errorDetail.setProperty("description", "The request is not valid")
             }
             is HttpMessageNotReadableException -> {
                 errorDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.message)

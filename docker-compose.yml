@@ -32,9 +32,10 @@ services:
       #   SPRING_SECURITY_JWT_SECRET_KEY   REQUIRED to start. No default anywhere: the
       #                                    application validates the key when it starts
       #                                    and exits naming spring.security.jwt.secret-key
-      #                                    if it is blank, not Base64, or shorter than
-      #                                    32 bytes. A `:?` here would also block
-      #                                    `docker-compose build` and `ps`.
+      #                                    if it is blank, not Base64, or decodes to fewer
+      #                                    than 64 bytes (HS512 needs 512 bits). Generate
+      #                                    one with `openssl rand -base64 64`. A `:?` here
+      #                                    would also block `docker-compose build` and `ps`.
       #   SPRING_DATASOURCE_URL            defaults below to the compose db service
       #   SPRING_DATASOURCE_USERNAME       defaults below to the throwaway local user
       #   SPRING_DATASOURCE_PASSWORD       defaults below to the throwaway local password

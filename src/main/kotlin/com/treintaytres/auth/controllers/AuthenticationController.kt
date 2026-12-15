@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirements
+import jakarta.validation.Valid
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -57,7 +58,7 @@ class AuthenticationController(
             )
         ]
     )
-    fun register(@RequestBody registerUserRequest: RegisterUserRequest): ResponseEntity<*> {
+    fun register(@Valid @RequestBody registerUserRequest: RegisterUserRequest): ResponseEntity<*> {
         // The token is parsed first, in its own branch: `UUID.fromString` also throws
         // `IllegalArgumentException`, and folding it into the payload branch would have hidden a
         // malformed token behind the phone message.
@@ -96,7 +97,7 @@ class AuthenticationController(
     }
 
     @PostMapping("/login")
-    fun authenticate(@RequestBody loginUserRequest: LoginUserRequest): ResponseEntity<AuthResponse> {
+    fun authenticate(@Valid @RequestBody loginUserRequest: LoginUserRequest): ResponseEntity<AuthResponse> {
         val (authenticatedUser, token) = authenticationService.authenticate(loginUserRequest)
 
         val jwtToken: String = jwtService.generateToken(authenticatedUser)

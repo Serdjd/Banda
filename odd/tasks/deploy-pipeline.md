@@ -20,7 +20,7 @@ Acceptance: no `build:` section; `image` from `${API_IMAGE:-docker.io/serdjd/ban
 Checks: `docker-compose -f deploy/portainer-stack.yml config` validates with the required variables supplied; no credential literal in the file.
 
 ### S4 — `docs/deployment.md` states what the operator must configure
-Acceptance: the document lists the GitHub secrets to load in this repository (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `PORTAINER_WEBHOOK_URL`), the repository variables (`DOCKERHUB_REPOSITORY`, `DEPLOY_RUNS_ON`, `API_PUBLIC_URL`), and the Portainer stack environment, marking `SPRING_SECURITY_JWT_SECRET_KEY` as required before the first deploy and telling how to generate one (`openssl rand -base64 48`); it also warns that the local `docker-compose.yml` interpolates `${VAR}` from a project env file and that the backend stack must hold no credential in Git.
+Acceptance: the document lists the GitHub secrets to load in this repository (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `PORTAINER_WEBHOOK_URL`), the repository variables (`DOCKERHUB_REPOSITORY`, `DEPLOY_RUNS_ON`, `API_PUBLIC_URL`), and the Portainer stack environment, marking `SPRING_SECURITY_JWT_SECRET_KEY` as required before the first deploy and telling how to generate one (`openssl rand -base64 64`); it also warns that the local `docker-compose.yml` interpolates `${VAR}` from a project env file and that the backend stack must hold no credential in Git.
 Checks: reading the file against S1-S3.
 
 ### S5 — Out of scope
