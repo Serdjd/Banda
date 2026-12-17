@@ -1,6 +1,7 @@
 package com.treintaytres.user.controllers
 
 import com.treintaytres.user.dtos.MemberProfileResponse
+import com.treintaytres.user.dtos.PlayedInstrumentsRequest
 import com.treintaytres.user.dtos.PrimaryInstrumentRequest
 import com.treintaytres.user.services.MemberProfileService
 import org.springframework.http.ResponseEntity
@@ -12,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * A member's profile, in its own and in somebody else's (S8), and the one thing the member
- * writes on it: their primary instrument (S10).
+ * A member's profile, in its own and in somebody else's (S8), and what the member writes on
+ * it: the set of instruments they play and their primary instrument (S10, S1).
  *
  * Two routes, one shape: `/members/me/profile` resolves the member from the authenticated
  * user, and `/members/{id}/profile` names one. Neither carries a `@PreAuthorize` role list:
@@ -51,4 +52,24 @@ class MemberProfileController(private val memberProfileService: MemberProfileSer
         @RequestBody request: PrimaryInstrumentRequest
     ): ResponseEntity<MemberProfileResponse> =
         ResponseEntity.ok(memberProfileService.setOwnPrimaryInstrument(request.playedInstrumentTypeId))
+
+    /**
+     * Replaces the whole set of instruments the caller plays and names which of them is
+     * primary (S1).
+     *
+     * Same rule as the primary-instrument route: the path carries no id because the member to
+     * write always comes from the authenticated user, and no role annotation because every
+     * caller who has a member may state what they play. A caller with no linked member is
+     * refused by the service with the same 4xx the other `/members/me` routes answer.
+     */
+    @PutMapping("/me/played-instruments")
+    fun setOwnPlayedInstruments(
+        @RequestBody request: PlayedInstrumentsRequest
+    ): ResponseEntity<MemberProfileResponse> =
+        ResponseEntity.ok(
+            memberProfileService.setOwnPlayedInstruments(
+                request.playedInstrumentTypeIds,
+                request.primaryPlayedInstrumentTypeId,
+            )
+        )
 }

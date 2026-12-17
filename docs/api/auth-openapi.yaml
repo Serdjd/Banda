@@ -904,6 +904,49 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /members/me/played-instruments:
+    put:
+      tags:
+      - member-profile-controller
+      operationId: setOwnPlayedInstruments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayedInstrumentsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MemberProfileResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /members/me/photo:
     put:
       tags:
@@ -3330,6 +3373,21 @@ components:
       type: object
       properties:
         playedInstrumentTypeId:
+          type:
+          - integer
+          - "null"
+          format: int64
+    PlayedInstrumentsRequest:
+      type: object
+      properties:
+        playedInstrumentTypeIds:
+          type:
+          - array
+          - "null"
+          items:
+            type: integer
+            format: int64
+        primaryPlayedInstrumentTypeId:
           type:
           - integer
           - "null"
