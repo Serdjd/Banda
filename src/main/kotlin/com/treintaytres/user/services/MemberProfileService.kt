@@ -11,6 +11,7 @@ import com.treintaytres.user.dtos.MemberProfileResponse
 import com.treintaytres.user.models.Person
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.repositories.MemberAttendanceRepository
+import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
@@ -32,6 +33,7 @@ import java.time.ZoneId
 class MemberProfileService(
     private val personRepository: PersonRepository,
     private val memberAttendanceRepository: MemberAttendanceRepository,
+    private val playedInstrumentTypeRepository: PlayedInstrumentTypeRepository,
 ) {
 
     /**
@@ -117,6 +119,84 @@ class MemberProfileService(
                 )
         }
 
+        personRepository.saveAndFlush(person)
+
+        return profileOf(person.id)
+    }
+
+    /**
+     * Replaces the whole set of instruments the caller plays, and names which of them is
+     * primary (S2).
+     *
+     * Unlike [setOwnPrimaryInstrument], which only picks among the instruments already stored,
+     * this route states the set: the join table is replaced and the primary column is written
+     * in the same transaction, so the pair the schema cannot express on its own — a primary
+     * that is one of the instruments the member plays — holds after every accepted request.
+     *
+     * All validation runs before anything is assigned. A non-empty set always ends with a
+     * primary, never NULL: `primaryPlayedInstrumentTypeId` being absent is not a request to
+     * clear it, it is a request to keep the member's current primary when it is still in the
+     * new set, and otherwise to fall back to the lowest id of the set — the same stable,
+     * reproducible rule `V5` used when it backfilled the column. Explicitly naming a primary
+     * that is not in the requested set is refused as a client error instead of being stored
+     * and left for the profile to flag an instrument it does not list.
+     *
+     * Every instrument id must exist and be active: an id that does not exist and a retired
+     * catalogue entry are refused the same way, and the message names the offending ids so the
+     * client can fix the request without guessing which one failed. Answering 404 for an
+     * unknown id would confirm whether it exists in the catalogue.
+     *
+     * A refused request leaves the stored set and the stored primary exactly as they were,
+     * because nothing is assigned until every check has passed. The answer is the profile the
+     * caller now has, in the same shape the read routes use, so the client never has to guess
+     * what was stored.
+     */
+    @Transactional
+    fun setOwnPlayedInstruments(
+        playedInstrumentTypeIds: List<Long>?,
+        primaryPlayedInstrumentTypeId: Long?,
+    ): MemberProfileResponse {
+        val personId = currentUser().personOrNull()?.id
+            ?: throw EntityNotFoundException(
+                "The authenticated user has no member profile, so there is no set of played instruments to update"
+            )
+
+        // A repeated id names one instrument, not two: dedupe first so the emptiness check below
+        // answers the set a person would write, not the list the client typed.
+        val requestedIds = playedInstrumentTypeIds.orEmpty().distinct()
+        if (requestedIds.isEmpty()) {
+            throw InvalidRequestException(
+                "The request must name at least one played instrument type"
+            )
+        }
+
+        val types = playedInstrumentTypeRepository.findAllById(requestedIds)
+        val activeIds = types.filter { it.active }.map { it.id }.toSet()
+        val refusedIds = requestedIds.filter { it !in activeIds }.sorted()
+        if (refusedIds.isNotEmpty()) {
+            throw InvalidRequestException(
+                "Played instrument types do not exist or are not active: ${refusedIds.joinToString(", ")}"
+            )
+        }
+
+        val person = personRepository.findById(personId)
+            .orElseThrow { EntityNotFoundException("Member with id $personId not found") }
+
+        val primaryType = if (primaryPlayedInstrumentTypeId != null) {
+            if (primaryPlayedInstrumentTypeId !in requestedIds) {
+                throw InvalidRequestException(
+                    "Instrument $primaryPlayedInstrumentTypeId is not one of the requested instruments, " +
+                        "so it cannot be their primary instrument"
+                )
+            }
+            types.first { it.id == primaryPlayedInstrumentTypeId }
+        } else {
+            val currentPrimaryId = person.primaryPlayedInstrumentType?.id
+            types.firstOrNull { it.id == currentPrimaryId } ?: types.minByOrNull { it.id }
+        }
+
+        person.playedInstrumentTypes = types.toMutableSet()
+        person.primaryPlayedInstrumentType = primaryType
         personRepository.saveAndFlush(person)
 
         return profileOf(person.id)

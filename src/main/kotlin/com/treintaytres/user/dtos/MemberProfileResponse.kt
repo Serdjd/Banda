@@ -52,6 +52,21 @@ data class MemberProfileInstrumentResponse(
 data class PrimaryInstrumentRequest(val playedInstrumentTypeId: Long? = null)
 
 /**
+ * The body of `PUT /members/me/played-instruments` (S1).
+ *
+ * Both fields are nullable on purpose: a body of `{}` is not "leave the set alone", it is the
+ * same refusal as an empty `playedInstrumentTypeIds` list, because this route always names the
+ * complete set and a set with no instruments names no primary. `primaryPlayedInstrumentTypeId`
+ * being absent means "keep the member's current primary if it is still in this set, otherwise
+ * the lowest id of the set" — the set is always stored with a primary, so the field is a choice
+ * of which one, never an option to have none.
+ */
+data class PlayedInstrumentsRequest(
+    val playedInstrumentTypeIds: List<Long>? = null,
+    val primaryPlayedInstrumentTypeId: Long? = null,
+)
+
+/**
  * One year of a member's attendance and answers.
  *
  * The year holds two independent facts per convocation, so it reports them apart and counts the
