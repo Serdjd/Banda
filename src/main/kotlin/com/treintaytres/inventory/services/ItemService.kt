@@ -200,7 +200,7 @@ class ItemService(
     }
 
     private fun toOverviewResponse(item: Item): ItemsOverviewResponse {
-        val (assignedTo, assignedAt) = getAssignedData(item)
+        val (_, assignedTo, assignedAt) = getAssignedData(item)
         return ItemsOverviewResponse(
             item.id,
             visibleCode(item),
@@ -213,7 +213,7 @@ class ItemService(
     }
 
     private fun toInventoryResponse(item: Item): InventoryItemResponse {
-        val (assignedTo, assignedAt) = getAssignedData(item)
+        val (assignedToId, assignedTo, assignedAt) = getAssignedData(item)
         val tags = item.tags.map { CatalogReferenceResponse(it.id, it.name) }.sortedBy { it.name }
         return InventoryItemResponse(
             id = item.id,
@@ -233,6 +233,7 @@ class ItemService(
             brand = (item as? Instrument)?.brand,
             size = (item as? Uniform)?.size,
             tags = tags,
+            assignedToId = assignedToId,
             assignedTo = assignedTo,
             assignedAt = assignedAt
         )
@@ -276,9 +277,9 @@ class ItemService(
         return value.trim()
     }
 
-    private fun getAssignedData(item: Item): Pair<String?, Instant?> =
+    private fun getAssignedData(item: Item): Triple<Long?, String?, Instant?> =
         item.assignments.firstOrNull { it.returnedAt == null }
-            ?.let { it.person.fullName to it.assignedAt } ?: (null to null)
+            ?.let { Triple(it.person.id, it.person.fullName, it.assignedAt) } ?: Triple(null, null, null)
 
     private fun visibleCode(item: Item): String = "${item.category.code}-${item.serialCode}"
 
