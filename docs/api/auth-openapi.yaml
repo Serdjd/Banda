@@ -3562,6 +3562,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CatalogReferenceResponse"
+        assignedToId:
+          type:
+          - integer
+          - "null"
+          format: int64
         assignedTo:
           type:
           - string

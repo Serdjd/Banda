@@ -55,6 +55,7 @@ data class InventoryItemResponse(
     val brand: String?,
     val size: String?,
     val tags: List<CatalogReferenceResponse>,
+    val assignedToId: Long? = null,
     val assignedTo: String?,
     val assignedAt: Instant?
 )
