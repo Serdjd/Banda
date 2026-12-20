@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -20,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.annotation.Transactional
@@ -184,6 +186,21 @@ class UserProfileRouteTest {
             orphan.get("name").asText(),
             "a login nobody linked to a person is named by its email instead of a blank row"
         )
+    }
+
+    @Test
+    fun `only an admin reads the staff list`() {
+        listOf(LEADER_LOGIN to Role.GROUP_LEADER, MUSICIAN_LOGIN to Role.MUSICIAN).forEach { (login, role) ->
+            authenticate(login, role)
+
+            mvc.perform(get("/users/"))
+                .andExpect(status().isForbidden)
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        }
+
+        authenticate(ADMIN_LOGIN, Role.ADMIN)
+
+        mvc.perform(get("/users/")).andExpect(status().isOk)
     }
 
     @Test
