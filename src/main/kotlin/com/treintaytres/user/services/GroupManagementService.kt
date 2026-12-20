@@ -1,5 +1,6 @@
 package com.treintaytres.user.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.Role
@@ -66,12 +67,12 @@ class GroupManagementService(
         }
         val user = person.user ?: throw IllegalArgumentException("Person $personId does not have a user account")
         if (group.leader?.id == user.id) return toResponse(group)
-        if (group.leader != null) throw IllegalStateException("Group $groupId already has a leader")
+        if (group.leader != null) throw InvalidRequestException("Group $groupId already has a leader")
         if (user.id != null && groupRepository.existsByLeaderId(user.id!!)) {
-            throw IllegalStateException("User ${user.id} is already a group leader")
+            throw InvalidRequestException("User ${user.id} is already a group leader")
         }
         if (user.role == Role.GROUP_LEADER) {
-            throw IllegalStateException("User ${user.id} already has the GROUP_LEADER role")
+            throw InvalidRequestException("User ${user.id} already has the GROUP_LEADER role")
         }
 
         group.leader = user

@@ -34,6 +34,7 @@ data class PersonResponseDto(
     val id: Long,
     val fullName: String,
     val phone: String?,
+    val photoPath: String?,
     val federated: Boolean,
     val groupId: Long,
     val groupName: String,

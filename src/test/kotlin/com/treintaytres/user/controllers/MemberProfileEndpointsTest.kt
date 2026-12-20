@@ -127,7 +127,7 @@ class MemberProfileEndpointsTest {
         authenticateAs(USER_ADMIN, null, Role.ADMIN)
 
         val expected = """
-            {"id":980101,"fullName":"Ana Dos Años","photoPath":"photos/ana-dos-anos.png","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0,"noAnswer":1,"unmarked":2,"confirmedButMissed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1,"noAnswer":3,"unmarked":2,"confirmedButMissed":0}]}
+            {"id":980101,"fullName":"Ana Dos Años","photoPath":"photos/ana-dos-anos.png","email":"self@profile.test","section":"Sección de Cuerda","playedInstruments":[{"id":980401,"name":"Instrumento de prueba A","primary":false},{"id":980402,"name":"Instrumento de prueba B","primary":true}],"attendance":[{"year":2026,"convoked":3,"confirmed":1,"denied":1,"attended":1,"missed":0,"noAnswer":1,"unmarked":2,"confirmedButMissed":0},{"year":2025,"convoked":4,"confirmed":1,"denied":0,"attended":1,"missed":1,"noAnswer":3,"unmarked":2,"confirmedButMissed":0}]}
         """.trimIndent()
 
         assertEquals(
@@ -220,6 +220,33 @@ class MemberProfileEndpointsTest {
 
         val photoless = bodyOf(performGet("/members/{id}/profile", PERSON_NO_ATTENDANCE), 200).get("photoPath")
         assertTrue(photoless.isNull, "a member without a photo has no photoPath, not a placeholder: $photoless")
+    }
+
+    @Test
+    fun `the profile carries the linked account email and null when the member has no account`() {
+        authenticateAs(USER_ADMIN, null, Role.ADMIN)
+
+        val withAccount = bodyOf(performGet("/members/{id}/profile", PERSON_WITH_STATS), 200)
+        assertEquals(
+            "self@profile.test",
+            withAccount.get("email").asText(),
+            "the profile reports the email of the member's linked account: $withAccount"
+        )
+
+        val withoutAccount = bodyOf(performGet("/members/{id}/profile", PERSON_NO_ATTENDANCE), 200)
+        val missingEmail = withoutAccount.get("email")
+        assertTrue(
+            missingEmail.isNull,
+            "a member with no user account has no email to report, not a placeholder: $withoutAccount"
+        )
+
+        authenticateAs(USER_SELF, PERSON_WITH_STATS, Role.MUSICIAN)
+        val own = bodyOf(performGet("/members/me/profile"), 200)
+        assertEquals(
+            "self@profile.test",
+            own.get("email").asText(),
+            "the own profile reports the caller's own account email: $own"
+        )
     }
 
     @Test
