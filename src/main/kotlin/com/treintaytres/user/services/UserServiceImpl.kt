@@ -43,6 +43,7 @@ class UserServiceImpl (
             name = person?.fullName?.takeIf(String::isNotBlank) ?: email.orEmpty(),
             email = email ?: throw IllegalStateException("User $id has no email"),
             role = role,
+            active = active,
             personId = person?.id,
             groupId = person?.group?.id
         )

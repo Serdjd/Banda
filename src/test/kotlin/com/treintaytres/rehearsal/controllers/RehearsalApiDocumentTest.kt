@@ -162,11 +162,12 @@ class RehearsalApiDocumentTest {
 
         val profile = document.at("/components/schemas/UserProfileResponse")
         assertEquals(
-            setOf("id", "name", "email", "role", "personId", "groupId"),
+            setOf("id", "name", "email", "role", "active", "personId", "groupId"),
             fieldNames(profile.get("properties")),
-            "the profile answers the caller's identity and nothing else"
+            "the profile answers the caller's identity, its active flag and nothing else"
         )
         assertEquals("string", profile.at("/properties/role/type").asText(), "the role is the stored enum name")
+        assertEquals("boolean", profile.at("/properties/active/type").asText(), "the account flag is a boolean")
         assertEquals(
             "{\"type\":[\"integer\",\"null\"],\"format\":\"int64\"}",
             profile.at("/properties/personId").toString(),
@@ -182,7 +183,7 @@ class RehearsalApiDocumentTest {
             profile.at("/properties/role/enum").map { it.asText() }.toSet()
         )
         assertEquals(
-            setOf("email", "id", "name", "role"),
+            setOf("active", "email", "id", "name", "role"),
             profile.get("required").map { it.asText() }.toSet(),
             "the two nullable fields are not required"
         )

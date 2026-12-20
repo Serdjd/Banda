@@ -9,6 +9,7 @@ import com.treintaytres.user.models.User
 import com.treintaytres.user.services.UserService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -31,6 +32,7 @@ class UserProfileControllerTest {
             email = "person@example.test"
             pass = "private-hash"
             role = Role.MUSICIAN
+            active = true
             this.person = person
         }
         SecurityContextHolder.getContext().authentication =
@@ -38,7 +40,7 @@ class UserProfileControllerTest {
         try {
             val service = Mockito.mock(UserService::class.java)
             Mockito.`when`(service.profile(12L)).thenReturn(
-                UserProfileResponse(12L, "Example Musician", "person@example.test", Role.MUSICIAN, 5L, 41L)
+                UserProfileResponse(12L, "Example Musician", "person@example.test", Role.MUSICIAN, true, 5L, 41L)
             )
             val response = UserController(service).authenticatedUser()
             val mapper = jacksonObjectMapper()
@@ -48,9 +50,11 @@ class UserProfileControllerTest {
             assertEquals("Example Musician", response.body!!.name)
             assertEquals("person@example.test", response.body!!.email)
             assertEquals(Role.MUSICIAN, response.body!!.role)
+            assertTrue(response.body!!.active, "the account flag reaches the profile")
             assertEquals(5L, response.body!!.personId)
             assertEquals(41L, response.body!!.groupId)
             assertEquals("MUSICIAN", json.get("role").asText(), "the role is answered by name, as it is stored")
+            assertTrue(json.get("active").asBoolean(), "the account flag is answered as a boolean")
             assertFalse(json.has("password"))
             assertFalse(json.has("pass"), "the hash must never reach the client")
             Mockito.verify(service).profile(12L)

@@ -12,12 +12,16 @@ import com.treintaytres.user.models.Role
  * `personId` and `groupId` are nullable on purpose: the owner creates the person and the person
  * registers later, so an account can exist before it is linked. A login without a person is
  * answered with two nulls instead of failing the profile.
+ *
+ * `active` mirrors the account's own flag, so the staff list can tell a retired login from a
+ * live one without asking the backend per row.
  */
 data class UserProfileResponse(
     val id: Long,
     val name: String,
     val email: String,
     val role: Role,
+    val active: Boolean,
     val personId: Long?,
     val groupId: Long?,
 )

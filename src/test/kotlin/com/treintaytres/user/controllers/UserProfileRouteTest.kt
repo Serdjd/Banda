@@ -7,6 +7,7 @@ import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -83,12 +84,13 @@ class UserProfileRouteTest {
             val profile = me()
 
             assertEquals(
-                setOf("id", "name", "email", "role", "personId", "groupId"),
+                setOf("id", "name", "email", "role", "active", "personId", "groupId"),
                 fieldNames(profile),
                 "$role profile fields"
             )
             assertEquals(login, profile.get("id").asLong(), "$role keeps its login id")
             assertEquals(role, profile.get("role").asText(), "the role is answered as stored")
+            assertTrue(profile.get("active").asBoolean(), "$role is an active account")
             assertEquals(personId, profile.get("personId").asLong(), "$role names its person")
             assertEquals(SECTION, profile.get("groupId").asLong(), "$role names the person's section")
             assertEquals(personFullName(personId), profile.get("name").asText())
@@ -99,19 +101,19 @@ class UserProfileRouteTest {
     /**
      * The exact bytes each role is answered with.
      *
-     * The client reads these six fields by name, so the field set and its order are pinned: a
+     * The client reads these seven fields by name, so the field set and its order are pinned: a
      * generated type that loses one of them cannot decide `mayMark` or point at the caller's own
      * row.
      */
     @Test
-    fun `the profile answers the six fields in that order`() {
+    fun `the profile answers the seven fields in that order`() {
         login(NO_PERSON_LOGIN, "profile-nobody@profile.test", "MUSICIAN", null)
 
         val expected = linkedMapOf(
-            ADMIN_LOGIN to """{"id":977001,"name":"Profile Admin","email":"profile-admin@profile.test","role":"ADMIN","personId":976001,"groupId":975001}""",
-            LEADER_LOGIN to """{"id":977002,"name":"Profile Líder","email":"profile-leader@profile.test","role":"GROUP_LEADER","personId":976002,"groupId":975001}""",
-            MUSICIAN_LOGIN to """{"id":977003,"name":"Profile Músico","email":"profile-musician@profile.test","role":"MUSICIAN","personId":976003,"groupId":975001}""",
-            NO_PERSON_LOGIN to """{"id":977004,"name":"profile-nobody@profile.test","email":"profile-nobody@profile.test","role":"MUSICIAN","personId":null,"groupId":null}"""
+            ADMIN_LOGIN to """{"id":977001,"name":"Profile Admin","email":"profile-admin@profile.test","role":"ADMIN","active":true,"personId":976001,"groupId":975001}""",
+            LEADER_LOGIN to """{"id":977002,"name":"Profile Líder","email":"profile-leader@profile.test","role":"GROUP_LEADER","active":true,"personId":976002,"groupId":975001}""",
+            MUSICIAN_LOGIN to """{"id":977003,"name":"Profile Músico","email":"profile-musician@profile.test","role":"MUSICIAN","active":true,"personId":976003,"groupId":975001}""",
+            NO_PERSON_LOGIN to """{"id":977004,"name":"profile-nobody@profile.test","email":"profile-nobody@profile.test","role":"MUSICIAN","active":true,"personId":null,"groupId":null}"""
         )
 
         expected.forEach { (login, json) ->
@@ -162,7 +164,7 @@ class UserProfileRouteTest {
         )
         rows.forEach { row ->
             assertEquals(
-                setOf("id", "name", "email", "role", "personId", "groupId"),
+                setOf("id", "name", "email", "role", "active", "personId", "groupId"),
                 fieldNames(row),
                 "the staff list speaks the same shape as the caller's own profile"
             )
@@ -182,6 +184,21 @@ class UserProfileRouteTest {
             orphan.get("name").asText(),
             "a login nobody linked to a person is named by its email instead of a blank row"
         )
+    }
+
+    @Test
+    fun `the staff list answers active for a live login and inactive for a deactivated one`() {
+        login(INACTIVE_LOGIN, "profile-inactive@profile.test", "MUSICIAN", null, active = false)
+        authenticate(ADMIN_LOGIN, Role.ADMIN)
+
+        val result = mvc.perform(get("/users/")).andExpect(status().isOk).andReturn()
+        val rows = jacksonObjectMapper().readTree(result.response.contentAsString)
+        val active = rows.single { row -> row.get("id").asLong() == ADMIN_LOGIN }
+        val inactive = rows.single { row -> row.get("id").asLong() == INACTIVE_LOGIN }
+
+        assertTrue(active.get("active").isBoolean, "the flag is answered as a boolean")
+        assertTrue(active.get("active").asBoolean(), "an active account is answered active: true")
+        assertFalse(inactive.get("active").asBoolean(), "a deactivated account is answered active: false")
     }
 
     private fun roleOf(login: Long): String = when (login) {
@@ -208,11 +225,11 @@ class UserProfileRouteTest {
         )
     }
 
-    private fun login(id: Long, email: String, role: String, personId: Long?) {
+    private fun login(id: Long, email: String, role: String, personId: Long?, active: Boolean = true) {
         jdbc.update(
             "INSERT INTO \"user\" (id, email, password, created_at, update_at, role, active, person_id) " +
-                "VALUES (?, ?, 'secret', now(), now(), CAST(? AS role), true, ?)",
-            id, email, role, personId
+                "VALUES (?, ?, 'secret', now(), now(), CAST(? AS role), ?, ?)",
+            id, email, role, active, personId
         )
     }
 
@@ -243,5 +260,6 @@ class UserProfileRouteTest {
         const val LEADER_LOGIN = 977_002L
         const val MUSICIAN_LOGIN = 977_003L
         const val NO_PERSON_LOGIN = 977_004L
+        const val INACTIVE_LOGIN = 977_005L
     }
 }
