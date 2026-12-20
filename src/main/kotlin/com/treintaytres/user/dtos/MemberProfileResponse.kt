@@ -25,6 +25,7 @@ data class MemberProfileResponse(
     val id: Long,
     val fullName: String,
     val photoPath: String?,
+    val email: String?,
     val section: String,
     val playedInstruments: List<MemberProfileInstrumentResponse>,
     val attendance: List<MemberAttendanceYearResponse>,
@@ -64,6 +65,19 @@ data class PrimaryInstrumentRequest(val playedInstrumentTypeId: Long? = null)
 data class PlayedInstrumentsRequest(
     val playedInstrumentTypeIds: List<Long>? = null,
     val primaryPlayedInstrumentTypeId: Long? = null,
+)
+
+/**
+ * The body of `PUT /members/me/profile` (S2).
+ *
+ * Every field is required and non-null on the wire on purpose: this route replaces the
+ * member's name, phone and the email of their linked account, and an absent field is not
+ * "leave it alone" — the service refuses a blank name or phone, and validates the email.
+ */
+data class SelfProfileRequest(
+    val fullName: String,
+    val phone: String,
+    val email: String,
 )
 
 /**

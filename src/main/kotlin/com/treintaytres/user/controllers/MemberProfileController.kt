@@ -3,6 +3,7 @@ package com.treintaytres.user.controllers
 import com.treintaytres.user.dtos.MemberProfileResponse
 import com.treintaytres.user.dtos.PlayedInstrumentsRequest
 import com.treintaytres.user.dtos.PrimaryInstrumentRequest
+import com.treintaytres.user.dtos.SelfProfileRequest
 import com.treintaytres.user.services.MemberProfileService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -35,6 +36,18 @@ class MemberProfileController(private val memberProfileService: MemberProfileSer
     @GetMapping("/{id}/profile")
     fun memberProfile(@PathVariable id: Long): ResponseEntity<MemberProfileResponse> =
         ResponseEntity.ok(memberProfileService.profileOf(id))
+
+    /**
+     * Replaces the caller's own name, phone and email (S2).
+     *
+     * Same rule as the other `/members/me` writes: the path carries no id because the member
+     * to write always comes from the authenticated user, and no role annotation because every
+     * caller who has a member may edit their own details. A caller with no linked member is
+     * refused by the service with the same 4xx the sibling routes answer.
+     */
+    @PutMapping("/me/profile")
+    fun updateOwnProfile(@RequestBody request: SelfProfileRequest): ResponseEntity<MemberProfileResponse> =
+        ResponseEntity.ok(memberProfileService.updateOwnProfile(request.fullName, request.phone, request.email))
 
     /**
      * Names the caller's own primary instrument, or clears it by sending `null` (S10).

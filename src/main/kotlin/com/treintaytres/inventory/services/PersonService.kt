@@ -192,6 +192,7 @@ class PersonService (
         id = person.id,
         fullName = person.fullName,
         phone = person.phone,
+        photoPath = person.photoUrl,
         federated = person.federated,
         groupId = person.group.id,
         groupName = person.group.name,

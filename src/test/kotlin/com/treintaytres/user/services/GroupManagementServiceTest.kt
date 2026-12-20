@@ -1,5 +1,6 @@
 package com.treintaytres.user.services
 
+import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.inventory.dtos.GroupRequest
 import com.treintaytres.user.models.Group
@@ -93,9 +94,54 @@ class GroupManagementServiceTest {
         val people = Mockito.mock(PersonRepository::class.java)
         Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
 
-        assertThrows(IllegalStateException::class.java) {
+        val refused = assertThrows(InvalidRequestException::class.java) {
             GroupManagementService(groups, people).appointLeader(3L, 8L)
         }
+        assertEquals("Group 3 already has a leader", refused.message)
+        Mockito.verify(groups, Mockito.never()).save(group)
+    }
+
+    @Test
+    fun `a user who already leads another group is refused`() {
+        val group = Group().apply { id = 3L; name = "Winds" }
+        val person = Person().apply {
+            id = 8L
+            this.group = group
+            user = User().apply { id = 13L; role = Role.MUSICIAN }
+        }
+        val groups = Mockito.mock(GroupRepository::class.java)
+        Mockito.`when`(groups.findByIdForUpdate(3L)).thenReturn(Optional.of(group))
+        Mockito.`when`(groups.existsByLeaderId(13L)).thenReturn(true)
+        val people = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
+
+        val refused = assertThrows(InvalidRequestException::class.java) {
+            GroupManagementService(groups, people).appointLeader(3L, 8L)
+        }
+
+        assertEquals("User 13 is already a group leader", refused.message)
+        Mockito.verify(groups, Mockito.never()).save(group)
+    }
+
+    @Test
+    fun `a user who already has the group leader role is refused`() {
+        val group = Group().apply { id = 3L; name = "Winds" }
+        val person = Person().apply {
+            id = 8L
+            this.group = group
+            user = User().apply { id = 13L; role = Role.GROUP_LEADER }
+        }
+        val groups = Mockito.mock(GroupRepository::class.java)
+        Mockito.`when`(groups.findByIdForUpdate(3L)).thenReturn(Optional.of(group))
+        Mockito.`when`(groups.existsByLeaderId(13L)).thenReturn(false)
+        val people = Mockito.mock(PersonRepository::class.java)
+        Mockito.`when`(people.findById(8L)).thenReturn(Optional.of(person))
+
+        val refused = assertThrows(InvalidRequestException::class.java) {
+            GroupManagementService(groups, people).appointLeader(3L, 8L)
+        }
+
+        assertEquals("User 13 already has the GROUP_LEADER role", refused.message)
         Mockito.verify(groups, Mockito.never()).save(group)
     }
 
