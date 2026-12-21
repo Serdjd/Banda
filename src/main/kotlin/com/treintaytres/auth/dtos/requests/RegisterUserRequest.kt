@@ -10,5 +10,10 @@ data class RegisterUserRequest(
     val surnames: String,
     val invitationToken: String,
     val phone: String,
-    val playedInstrumentTypeIds: Set<Long> = emptySet()
+    val playedInstrumentTypeIds: Set<Long> = emptySet(),
+    /**
+     * The section the person chooses at signup (S2). Only used when no member record exists for
+     * their phone yet and the invitation names no section; an existing member keeps its own.
+     */
+    val groupId: Long? = null
 )

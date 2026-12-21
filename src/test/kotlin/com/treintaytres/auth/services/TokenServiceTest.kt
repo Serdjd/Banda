@@ -98,6 +98,41 @@ class TokenServiceTest {
     }
 
     @Test
+    fun `generated invitation token without a group stores no group`() {
+        val inviter = User().apply { email = "leader@example.test" }
+        val groupRepository = Mockito.mock(GroupRepository::class.java)
+        val tokenRepository = Mockito.mock(TokenRepository::class.java)
+        Mockito.doAnswer { invocation ->
+            val saved = invocation.getArgument<Token>(0)
+            saved.createdAt = Instant.now()
+            saved.expiredAt = saved.createdAt.plusSeconds(86_400)
+            saved
+        }.`when`(tokenRepository).save(Mockito.any(Token::class.java))
+
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken(inviter, null)
+        try {
+            val response = TokenService(
+                tokenRepository,
+                groupRepository,
+                Mockito.mock(UserRepository::class.java)
+            )
+                .generateToken(null, "  invitee@example.test  ")
+            val tokenCaptor = ArgumentCaptor.forClass(Token::class.java)
+            Mockito.verify(tokenRepository).save(tokenCaptor.capture())
+
+            assertEquals(response.token, tokenCaptor.value.token)
+            org.junit.jupiter.api.Assertions.assertNull(tokenCaptor.value.group)
+            assertEquals(null, response.groupId)
+            assertSame(inviter, tokenCaptor.value.createdBy)
+            assertEquals("invitee@example.test", tokenCaptor.value.inviteeEmail)
+            Mockito.verifyNoInteractions(groupRepository)
+        } finally {
+            SecurityContextHolder.clearContext()
+        }
+    }
+
+    @Test
     fun `unknown group rejects invitation before saving token`() {
         val inviter = User().apply { email = "leader@example.test" }
         val groupRepository = Mockito.mock(GroupRepository::class.java)
@@ -145,27 +180,24 @@ class TokenServiceTest {
     }
 
     @Test
-    fun `legacy invitation token without group is rejected`() {
+    fun `invitation token without a group is valid when it names its recipient`() {
         val tokenId = java.util.UUID.randomUUID()
-        val legacyToken = Token().apply {
+        val emailOnlyToken = Token().apply {
             token = tokenId
             expiredAt = java.time.Instant.now().plusSeconds(60)
+            inviteeEmail = "invitee@example.test"
         }
         val tokenRepository = Mockito.mock(TokenRepository::class.java)
         Mockito.`when`(
             tokenRepository.findTokenByToken(tokenId, org.springframework.data.domain.Limit.of(1))
-        ).thenReturn(mutableListOf(legacyToken))
+        ).thenReturn(mutableListOf(emailOnlyToken))
         val tokenService = TokenService(
             tokenRepository,
             Mockito.mock(GroupRepository::class.java),
             Mockito.mock(UserRepository::class.java)
         )
 
-        org.junit.jupiter.api.Assertions.assertThrows(
-            com.treintaytres.auth.exceptions.InvalidTokenException::class.java
-        ) {
-            tokenService.validateToken(tokenId)
-        }
+        assertSame(emailOnlyToken, tokenService.validateToken(tokenId))
     }
 
     @Test
@@ -236,7 +268,7 @@ class TokenServiceTest {
     fun `issuing an invitation runs in one transaction so the advisory lock outlives the check`() {
         val generateToken = TokenService::class.java.getDeclaredMethod(
             "generateToken",
-            Long::class.javaPrimitiveType,
+            Long::class.javaObjectType,
             String::class.java
         )
 

@@ -32,6 +32,13 @@ class TokenService(
      * of storing a twin when it is for the same section, and refuses one that is pending for a
      * different section rather than silently inviting the person to the wrong place.
      *
+     * S1: the section is optional. A null [groupId] stores the invitation with no group — the
+     * person states their section at signup — and a pending invitation for an address is reused by
+     * any request that does not name a conflicting section: a request without a section answers
+     * the pending invitation whatever section it carries, and a pending invitation without a
+     * section serves a request that names one, because the invitation is the address's only one.
+     * Only two named sections that disagree are refused.
+     *
      * Runs in a single transaction because the decision is taken under
      * `pg_advisory_xact_lock(hashtext(lower(email)))`: two administrators inviting the same person
      * at the same time serialise on the address, so the second one blocks until the first commits
@@ -44,14 +51,15 @@ class TokenService(
      * now on, locks nothing any other reader waits for, and leaves those historical rows untouched.
      */
     @Transactional
-    fun generateToken(groupId: Long, inviteeEmail: String): InvitationResponse {
+    fun generateToken(groupId: Long?, inviteeEmail: String): InvitationResponse {
         val user = currentUser()
         require(inviteeEmail.isNotBlank()) { "Invitee email must not be blank" }
         val recipient = inviteeEmail.trim()
-        val group = groupRepository.findById(groupId).orElseThrow {
-            EntityNotFoundException("Group with id $groupId not found")
+        val group = groupId?.let { requestedGroupId ->
+            groupRepository.findById(requestedGroupId).orElseThrow {
+                EntityNotFoundException("Group with id $requestedGroupId not found")
+            }.also { require(it.active) { "Inactive groups cannot receive invitations" } }
         }
-        require(group.active) { "Inactive groups cannot receive invitations" }
 
         // Taken before the two reads it protects: whoever gets here second waits until the first
         // transaction has either stored its invitation or rolled back.
@@ -65,12 +73,13 @@ class TokenService(
         if (pending != null) {
             // The same call twice answers the same invitation, field by field, and creates nothing:
             // the token is the only way to create the account, so a repeated call must not lose it.
-            if (pending.group?.id == group.id) return invitationResponse(pending)
+            val pendingGroup = pending.group
+            if (groupId == null || pendingGroup == null || pendingGroup.id == groupId) {
+                return invitationResponse(pending)
+            }
 
-            val pendingSection = pending.group?.name?.let { "the $it section" }
-                ?: "the section it was issued for"
             throw InvalidRequestException(
-                "An invitation for $recipient is already pending for $pendingSection"
+                "An invitation for $recipient is already pending for the ${pendingGroup.name} section"
             )
         }
 
@@ -92,7 +101,7 @@ class TokenService(
     private fun invitationResponse(token: Token) = InvitationResponse(
         token = token.token,
         inviteeMail = token.inviteeEmail!!,
-        groupId = requireNotNull(token.group).id,
+        groupId = token.group?.id,
         createdBy = token.createdBy.email!!,
         createdAt = token.createdAt,
         expiresAt = token.expiredAt
@@ -105,7 +114,7 @@ class TokenService(
         val token = tokens.first()
         if (token.isExpired()) throw TokenExpiredException()
         if (token.isConsumed()) throw TokenAlreadyUsedException()
-        if (token.group == null) throw InvalidTokenException()
+        // S1: an email-only invitation carries no group and is a valid invitation for its address.
         if (token.inviteeEmail.isNullOrBlank()) throw InvalidTokenException()
 
         return token

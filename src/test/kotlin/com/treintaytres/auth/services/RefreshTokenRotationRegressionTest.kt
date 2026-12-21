@@ -8,6 +8,7 @@ import com.treintaytres.auth.repositories.RefreshTokenRepository
 import com.treintaytres.inventory.repositories.PersonRepository
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
+import com.treintaytres.user.repositories.GroupRepository
 import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
 import com.treintaytres.user.repositories.UserRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -139,6 +140,7 @@ class RefreshTokenRotationRegressionTest {
             RefreshTokenService(refreshTokenRepository),
             Mockito.mock(TokenService::class.java),
             Mockito.mock(PlayedInstrumentTypeRepository::class.java),
+            Mockito.mock(GroupRepository::class.java),
         )
 
         val (loginUser, issued) = service.authenticate(LoginUserRequest("round@example.test", "pw"))

@@ -12,6 +12,7 @@ import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
 import com.treintaytres.user.repositories.UserRepository
 import com.treintaytres.user.models.PlayedInstrumentType
+import com.treintaytres.user.repositories.GroupRepository
 import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -72,7 +73,8 @@ class AuthenticationServiceTest {
             authenticationManager,
             refreshTokenService,
             tokenService,
-            playedInstrumentTypeRepository
+            playedInstrumentTypeRepository,
+            Mockito.mock(GroupRepository::class.java)
         )
         val request = RegisterUserRequest(
             email = "musician@example.test",
@@ -314,7 +316,8 @@ class AuthenticationServiceTest {
             Mockito.mock(AuthenticationManager::class.java),
             RefreshTokenService(refreshTokenRepository),
             Mockito.mock(TokenService::class.java),
-            playedInstrumentTypeRepository
+            playedInstrumentTypeRepository,
+            Mockito.mock(GroupRepository::class.java)
         )
         val invitation = Token().apply {
             id = 13L
@@ -353,6 +356,7 @@ class AuthenticationServiceTest {
         Mockito.mock(AuthenticationManager::class.java),
         RefreshTokenService(Mockito.mock(RefreshTokenRepository::class.java)),
         tokenService,
-        playedInstrumentTypeRepository
+        playedInstrumentTypeRepository,
+        Mockito.mock(GroupRepository::class.java)
     )
 }

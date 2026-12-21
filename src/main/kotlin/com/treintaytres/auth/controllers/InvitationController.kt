@@ -29,7 +29,8 @@ class InvitationController(
     private val logger = LoggerFactory.getLogger(InvitationController::class.java)
 
     /**
-     * Issues an invitation for a section.
+     * Issues an invitation for an address. The section is optional (S1): the invitation may ask
+     * only for the email, and the person states their section at signup when they have no record.
      *
      * Deliberately **not** `suspend`: a suspending handler needs a reactive-streams `Publisher` on
      * the classpath for Spring MVC to dispatch it, and this application has no WebFlux dependency,
@@ -43,7 +44,7 @@ class InvitationController(
     fun invite(@RequestBody invitationRequest: InvitationRequest): ResponseEntity<InvitationResponse> {
         // Only the invitation itself can make the request fail, and both failures happen before the
         // token is stored: a blank invitee is invalid input and answers the contract's 400 with its
-        // `detail` (the advice maps `require`), an unknown or inactive group is a 404.
+        // `detail` (the advice maps `require`), an unknown or inactive named group is a 404.
         val invitation = tokenService.generateToken(
             invitationRequest.groupId,
             invitationRequest.inviteeMail.trim()
