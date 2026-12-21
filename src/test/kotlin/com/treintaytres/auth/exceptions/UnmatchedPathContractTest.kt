@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -83,7 +84,10 @@ class UnmatchedPathContractTest {
     @Test
     fun `the unmatched path 404 has the same shape as an unknown resource 404`() {
         val unmatched = body(mvc.perform(get(UNMATCHED_PATH)).andExpect(status().isNotFound).andReturn())
-        val missingResource = GlobalExceptionHandler().handleException(EntityNotFoundException("Item 7 not found"))
+        val missingResource = GlobalExceptionHandler().handleException(
+            EntityNotFoundException("Item 7 not found"),
+            MockHttpServletRequest("GET", UNMATCHED_PATH)
+        )
 
         assertEquals(fieldNames(unmatched), setOf("title", "status", "detail", "instance", "description"))
         assertEquals(404, unmatched.get("status").asInt())

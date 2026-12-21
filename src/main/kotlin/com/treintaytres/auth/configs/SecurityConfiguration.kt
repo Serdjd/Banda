@@ -21,6 +21,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @EnableWebSecurity
 class SecurityConfiguration(
     private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val accessLogFilter: AccessLogFilter,
     private val authenticationProvider: AuthenticationProvider,
 ) {
 
@@ -50,6 +51,9 @@ class SecurityConfiguration(
             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
         }.authenticationProvider(authenticationProvider)
         .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
+        // Runs after the JWT filter so the principal is already in the SecurityContext while the
+        // chain runs and is still readable when the filter returns.
+        .addFilterAfter(accessLogFilter, JwtAuthenticationFilter::class.java)
         .build()
 
     @Bean
