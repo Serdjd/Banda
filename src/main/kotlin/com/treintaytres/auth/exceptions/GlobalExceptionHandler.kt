@@ -3,6 +3,7 @@ package com.treintaytres.auth.exceptions
 import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.security.SignatureException
 import jakarta.persistence.EntityNotFoundException
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpMediaTypeNotAcceptableException
@@ -24,7 +25,7 @@ class GlobalExceptionHandler {
     private val logger = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
     @ExceptionHandler(Exception::class)
-    fun handleException(e: Exception): ProblemDetail {
+    fun handleException(e: Exception, request: HttpServletRequest): ProblemDetail {
 
         val errorDetail: ProblemDetail?
 
@@ -110,10 +111,6 @@ class GlobalExceptionHandler {
                 errorDetail.setProperty("description", "The JWT token has expired")
             }
             else -> {
-                // Expected failures (denials, unknown resources, invalid input) need no stack
-                // trace; a real unexpected failure does, and only the log gets to see it.
-                logger.error("Unhandled exception", e)
-
                 // A message from an unexpected exception can carry internals: never echo it.
                 errorDetail = ProblemDetail.forStatusAndDetail(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -121,6 +118,28 @@ class GlobalExceptionHandler {
                 )
                 errorDetail.setProperty("description", "Unknown internal server error")
             }
+        }
+
+        // Expected failures (denials, unknown resources, invalid input) need no stack trace;
+        // a real unexpected failure does, and only the log gets to see it.
+        val status = errorDetail.status
+        if (status >= 500) {
+            logger.error(
+                "Request failed: {} {} -> {}: {}",
+                request.method,
+                request.requestURI,
+                status,
+                errorDetail.detail,
+                e
+            )
+        } else {
+            logger.warn(
+                "Request rejected: {} {} -> {}: {}",
+                request.method,
+                request.requestURI,
+                status,
+                errorDetail.detail
+            )
         }
 
         return errorDetail

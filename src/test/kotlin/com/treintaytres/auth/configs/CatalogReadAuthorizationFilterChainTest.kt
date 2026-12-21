@@ -154,7 +154,7 @@ class CatalogReadAuthorizationFilterChainTest {
 
     @Configuration
     @EnableWebMvc
-    @Import(SecurityConfiguration::class, JwtAuthenticationFilter::class, CatalogController::class)
+    @Import(SecurityConfiguration::class, JwtAuthenticationFilter::class, AccessLogFilter::class, CatalogController::class)
     class Config {
         @Bean
         fun jwtService(): JwtService = Mockito.mock(JwtService::class.java)
