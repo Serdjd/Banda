@@ -4,6 +4,7 @@ import com.treintaytres.inventory.dtos.GroupLeaderRequest
 import com.treintaytres.inventory.dtos.GroupRequest
 import com.treintaytres.inventory.dtos.GroupResponse
 import com.treintaytres.user.services.GroupManagementService
+import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -17,7 +18,12 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 class GroupController(private val groupService: GroupManagementService) {
+    /**
+     * The active sections, readable without a session so the signup wizard can offer them (S3).
+     * Inactive sections stay in the admin listing and every write stays ADMIN-only.
+     */
     @GetMapping("/groups")
+    @SecurityRequirements
     fun groups(): List<GroupResponse> = groupService.listGroups()
 
     @GetMapping("/admin/groups")

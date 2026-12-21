@@ -35,6 +35,11 @@ class SecurityConfiguration(
                     // entries only, and every other path and method keeps its own rule.
                     .requestMatchers(HttpMethod.GET, "/played-instrument-types")
                     .permitAll()
+                    // The signup wizard reads the active sections before the visitor has a
+                    // session (S3), so that one read is public; the service answers active
+                    // sections only, and the admin listing and every write keep their own rule.
+                    .requestMatchers(HttpMethod.GET, "/groups")
+                    .permitAll()
                     // The generated API description is public: it documents the contract and
                     // carries no data of its own.
                     .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html")

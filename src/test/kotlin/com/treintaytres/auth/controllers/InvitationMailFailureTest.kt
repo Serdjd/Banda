@@ -176,6 +176,25 @@ class InvitationMailFailureTest {
     }
 
     @Test
+    fun `an invitation without a section stores no group and still answers its token`() {
+        val mailService = RecordingMailService()
+        val controller = InvitationController(mailService, tokenService())
+
+        val response = runBlocking {
+            controller.invite(InvitationRequest("invitee@example.test"))
+        }
+
+        assertEquals(HttpStatus.CREATED, response.statusCode)
+        val body = requireNotNull(response.body)
+        assertNull(body.groupId, "an invitation that asked only for the email answers no section")
+        val storedToken = requireNotNull(storedTokens[body.token]) { "the answered token must be the stored one" }
+        assertNull(storedToken.group, "the stored invitation names no group")
+        assertEquals("invitee@example.test", body.inviteeMail)
+        awaitMail { mailService.sentInvitation != null }
+        assertEquals(body.token.toString(), mailService.sentInvitation?.token)
+    }
+
+    @Test
     fun `an unknown group still answers entity not found and sends nothing`() {
         val mailService = RecordingMailService()
         val controller = InvitationController(mailService, tokenService())

@@ -12,6 +12,7 @@ import com.treintaytres.user.models.User
 import com.treintaytres.user.repositories.GroupRepository
 import com.treintaytres.user.repositories.UserRepository
 import java.util.Optional
+import java.util.UUID
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -104,6 +105,23 @@ class InvitationEndpointHttpTest {
         val answered = ObjectMapper().readTree(result.response.contentAsString).get("token").asText()
         val row = java.util.UUID.fromString(answered)
         assertEquals(row, stored.keys.single(), "the answered token is the stored one")
+    }
+
+    @Test
+    fun `an invitation without a section is dispatched and answers 201 with no group`() {
+        val result = mvc.perform(
+            post("/invite")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"inviteeMail":"invitee@example.test"}""")
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.inviteeMail").value("invitee@example.test"))
+            .andReturn()
+
+        val answered = ObjectMapper().readTree(result.response.contentAsString)
+        assertEquals(true, answered.get("groupId").isNull, "the answer names no section: $answered")
+        val row = stored[UUID.fromString(answered.get("token").asText())]
+        assertEquals(null, row?.group, "the stored invitation names no group")
     }
 
     @Test

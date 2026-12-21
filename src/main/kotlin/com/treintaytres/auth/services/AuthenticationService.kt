@@ -10,6 +10,7 @@ import com.treintaytres.user.models.Group
 import com.treintaytres.user.models.Person
 import com.treintaytres.user.models.Role
 import com.treintaytres.user.models.User
+import com.treintaytres.user.repositories.GroupRepository
 import com.treintaytres.user.repositories.UserRepository
 import com.treintaytres.user.models.PlayedInstrumentType
 import com.treintaytres.user.repositories.PlayedInstrumentTypeRepository
@@ -28,6 +29,7 @@ class AuthenticationService(
     private val refreshTokenService: RefreshTokenService,
     private val tokenService: TokenService,
     private val playedInstrumentTypeRepository: PlayedInstrumentTypeRepository,
+    private val groupRepository: GroupRepository,
 ) {
 
     @Transactional(rollbackFor = [TokenAlreadyUsedException::class])
@@ -37,9 +39,12 @@ class AuthenticationService(
         if (!invitedEmail.equals(dto.email.trim(), ignoreCase = true)) {
             throw com.treintaytres.auth.exceptions.InvalidTokenException()
         }
-        val group = invitation.group
-            ?: throw com.treintaytres.auth.exceptions.InvalidTokenException()
-        if (!group.active) throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        // S1/S2: the invitation may carry no section — it asked only for the email — so only a
+        // section it does specify is checked here. The section of a new member is decided below.
+        val invitationGroup = invitation.group
+        if (invitationGroup != null && !invitationGroup.active) {
+            throw com.treintaytres.auth.exceptions.InvalidTokenException()
+        }
         val phone = dto.phone.trim()
         require(phone.isNotEmpty()) { "Phone is required for registration" }
         require(phone.length <= 12) { "Phone must not exceed 12 characters" }
@@ -60,7 +65,7 @@ class AuthenticationService(
             .map(String::trim)
             .filter(String::isNotEmpty)
             .joinToString(" ")
-        val person = resolvePerson(phone, fullName, group, playedInstrumentTypes)
+        val person = resolvePerson(phone, fullName, invitationGroup, dto.groupId, playedInstrumentTypes)
 
         // The administrator's record wins: registration only fills the instruments when the member
         // has none yet, and never renames the member or moves them to another section.
@@ -101,7 +106,8 @@ class AuthenticationService(
     private fun resolvePerson(
         phone: String,
         fullName: String,
-        group: Group,
+        invitationGroup: Group?,
+        signupGroupId: Long?,
         playedInstrumentTypes: List<PlayedInstrumentType>
     ): Person {
         val digits = phone.filter(Char::isDigit)
@@ -129,7 +135,9 @@ class AuthenticationService(
         }
 
         // Nobody holds the phone: the person the owner did not create is created here, from what the
-        // registration declares, and the account attaches to it.
+        // registration declares, and the account attaches to it. The invitation's section wins
+        // when it names one; otherwise the section is the one the registration chose (S2).
+        val group = invitationGroup ?: chosenGroup(phone, signupGroupId)
         return personRepository.save(
             Person().apply {
                 this.fullName = fullName
@@ -143,6 +151,26 @@ class AuthenticationService(
                 this.primaryPlayedInstrumentType = playedInstrumentTypes.minByOrNull { it.id }
             }
         )
+    }
+
+    /**
+     * The section a new member takes when the invitation names none (S2).
+     *
+     * The person has no member record yet, so the section has to be stated at signup: missing,
+     * unknown or inactive sections are refused with a 400 whose detail names the case. A member
+     * that already exists never reaches this — it keeps its own section.
+     */
+    private fun chosenGroup(phone: String, signupGroupId: Long?): Group {
+        val requested = signupGroupId ?: throw InvalidRequestException(
+            "No member with phone $phone exists yet, so the registration must choose a section"
+        )
+        val group = groupRepository.findById(requested).orElseThrow {
+            InvalidRequestException("The chosen section $requested does not exist")
+        }
+        if (!group.active) {
+            throw InvalidRequestException("The chosen section ${group.name} is not active")
+        }
+        return group
     }
 
     fun authenticate(dto: LoginUserRequest): Pair<User, String> {
