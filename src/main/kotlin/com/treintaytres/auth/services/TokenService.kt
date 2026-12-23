@@ -1,6 +1,8 @@
 package com.treintaytres.auth.services
 
 import com.treintaytres.auth.dtos.responses.InvitationResponse
+import com.treintaytres.auth.dtos.responses.InvitationStatus
+import com.treintaytres.auth.dtos.responses.InvitationSummaryResponse
 import com.treintaytres.auth.exceptions.InvalidRequestException
 import com.treintaytres.auth.exceptions.InvalidTokenException
 import com.treintaytres.auth.exceptions.TokenAlreadyUsedException
@@ -14,6 +16,8 @@ import jakarta.persistence.EntityNotFoundException
 import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 @Service
@@ -112,6 +116,7 @@ class TokenService(
         if (tokens.isEmpty()) throw InvalidTokenException()
 
         val token = tokens.first()
+        if (token.revokedAt != null) throw InvalidTokenException()
         if (token.isExpired()) throw TokenExpiredException()
         if (token.isConsumed()) throw TokenAlreadyUsedException()
         // S1: an email-only invitation carries no group and is a valid invitation for its address.
@@ -127,5 +132,55 @@ class TokenService(
         if (tokenRepository.consumeToken(tokenId, userId) != 1) {
             throw TokenAlreadyUsedException()
         }
+    }
+
+    /**
+     * S1: every sent invitation with its derived state, newest first.
+     */
+    @Transactional(readOnly = true)
+    fun listInvitations(): List<InvitationSummaryResponse> {
+        val now = Instant.now()
+        return tokenRepository.findAllNewestFirst().map { invitationSummary(it, now) }
+    }
+
+    /**
+     * S2: withdraws an invitation that was not accepted and was not already withdrawn. An expired
+     * invitation may still be revoked; the row is kept so its history is not erased.
+     */
+    @Transactional
+    fun revokeInvitation(id: Long): InvitationSummaryResponse {
+        val token = tokenRepository.findById(id).orElseThrow {
+            EntityNotFoundException("Invitation with id $id not found")
+        }
+        if (token.usedAt != null) {
+            throw InvalidRequestException("Invitation $id was already accepted and cannot be revoked")
+        }
+        if (token.revokedAt != null) {
+            throw InvalidRequestException("Invitation $id was already revoked")
+        }
+        token.revokedAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
+        return invitationSummary(tokenRepository.save(token), Instant.now())
+    }
+
+    private fun invitationSummary(token: Token, now: Instant): InvitationSummaryResponse {
+        val status = when {
+            token.usedAt != null -> InvitationStatus.ACCEPTED
+            token.revokedAt != null -> InvitationStatus.REVOKED
+            token.expiredAt.isBefore(now) -> InvitationStatus.EXPIRED
+            else -> InvitationStatus.PENDING
+        }
+        return InvitationSummaryResponse(
+            id = token.id!!,
+            token = token.token,
+            inviteeMail = token.inviteeEmail,
+            groupId = token.group?.id,
+            groupName = token.group?.name,
+            createdBy = token.createdBy.email!!,
+            createdAt = token.createdAt,
+            expiresAt = token.expiredAt,
+            acceptedAt = token.usedAt,
+            revokedAt = token.revokedAt,
+            status = status
+        )
     }
 }

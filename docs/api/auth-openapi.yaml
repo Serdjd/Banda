@@ -2330,6 +2330,89 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /invites:
+    get:
+      tags:
+      - invitation-controller
+      operationId: listInvitations
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvitationSummaryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /invites/{id}:
+    delete:
+      tags:
+      - invitation-controller
+      operationId: revokeInvitation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InvitationSummaryResponse"
+        "400":
+          description: The request body or a parameter is invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: The access token is missing or invalid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: The token is valid but the role is not allowed to perform this
+            operation
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: The requested resource does not exist
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /groups:
     get:
       tags:
@@ -3893,6 +3976,80 @@ components:
       - createdBy
       - expiresAt
       - inviteeMail
+      - token
+    InvitationSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        token:
+          type: string
+          format: uuid
+        inviteeMail:
+          type:
+          - string
+          - "null"
+        groupId:
+          type:
+          - integer
+          - "null"
+          format: int64
+        groupName:
+          type:
+          - string
+          - "null"
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        expiresAt:
+          type: string
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        acceptedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        revokedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "ISO-8601 instant in UTC, with a trailing `Z`. Example: `2026-12-08T20:00:00Z`.\
+            \ An offset form such as `2026-12-08T21:00:00+01:00` is also accepted\
+            \ and stored as the same instant. A numeric epoch is accepted as epoch\
+            \ seconds too."
+          example: 2026-12-08T20:00:00Z
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - EXPIRED
+          - REVOKED
+      required:
+      - createdAt
+      - createdBy
+      - expiresAt
+      - id
+      - status
       - token
     CategoryCreateRequest:
       type: object
