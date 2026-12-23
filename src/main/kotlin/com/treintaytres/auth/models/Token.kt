@@ -46,6 +46,9 @@ class Token {
     @Column(name = "used_at")
     var usedAt: Instant? = null
 
+    @Column(name = "revoked_at")
+    var revokedAt: Instant? = null
+
     @PrePersist
     fun prePersist() {
         // Microseconds are the precision the column has, so the invitation answered to the client
@@ -61,4 +64,6 @@ class Token {
     }
 
     fun isExpired() = expiredAt.isBefore(Instant.now())
+
+    fun isRevoked() = revokedAt != null
 }

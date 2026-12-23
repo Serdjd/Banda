@@ -2,6 +2,7 @@ package com.treintaytres.auth.controllers
 
 import com.treintaytres.auth.dtos.requests.InvitationRequest
 import com.treintaytres.auth.dtos.responses.InvitationResponse
+import com.treintaytres.auth.dtos.responses.InvitationSummaryResponse
 import com.treintaytres.auth.services.TokenService
 import com.treintaytres.rehearsal.dtos.data.InvitationData
 import com.treintaytres.shared.service.MailService
@@ -13,13 +14,14 @@ import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import kotlin.coroutines.cancellation.CancellationException
 
-@RequestMapping("/invite")
 @RestController
 class InvitationController(
     private val mailService: MailService,
@@ -39,7 +41,7 @@ class InvitationController(
      * notifications already are, which is also what makes a delivery failure unable to reach the
      * client.
      */
-    @PostMapping
+    @PostMapping("/invite")
     @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
     fun invite(@RequestBody invitationRequest: InvitationRequest): ResponseEntity<InvitationResponse> {
         // Only the invitation itself can make the request fail, and both failures happen before the
@@ -56,6 +58,17 @@ class InvitationController(
         // invitation is answered even when the mail could not be sent.
         return ResponseEntity.status(HttpStatus.CREATED).body(invitation)
     }
+
+    /** S1: every sent invitation with its derived state, newest first. */
+    @GetMapping("/invites")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
+    fun listInvitations(): List<InvitationSummaryResponse> = tokenService.listInvitations()
+
+    /** S2: undo an invitation that was not accepted; answers its summary now REVOKED. */
+    @DeleteMapping("/invites/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GROUP_LEADER')")
+    fun revokeInvitation(@PathVariable id: Long): InvitationSummaryResponse =
+        tokenService.revokeInvitation(id)
 
     /**
      * Sends the invitation and never lets a delivery problem reach the client.

@@ -11,7 +11,7 @@ import java.util.UUID
 interface TokenRepository : JpaRepository<Token, Long> {
     @Modifying
     @Transactional
-    @Query("UPDATE Token token SET token.user.id = :userId, token.usedAt = current_timestamp WHERE token.id = :tokenId AND token.user IS NULL AND token.usedAt IS NULL")
+    @Query("UPDATE Token token SET token.user.id = :userId, token.usedAt = current_timestamp WHERE token.id = :tokenId AND token.user IS NULL AND token.usedAt IS NULL AND token.revokedAt IS NULL")
     fun consumeToken(tokenId: Long, userId: Long): Int
     fun findTokenByToken(token: UUID, limit: Limit): MutableList<Token>
 
@@ -45,9 +45,18 @@ interface TokenRepository : JpaRepository<Token, Long> {
     @Query(
         """
         SELECT token FROM Token token
-        WHERE lower(token.inviteeEmail) = lower(:email) AND token.usedAt IS NULL
+        WHERE lower(token.inviteeEmail) = lower(:email) AND token.usedAt IS NULL AND token.revokedAt IS NULL
         ORDER BY token.id
         """
     )
     fun findLiveInvitationsByEmail(email: String, limit: Limit): MutableList<Token>
+
+    /** Every sent invitation, newest first; equal instants break the tie by newest id. */
+    @Query(
+        """
+        SELECT token FROM Token token
+        ORDER BY token.createdAt DESC, token.id DESC
+        """
+    )
+    fun findAllNewestFirst(): MutableList<Token>
 }
